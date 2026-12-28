@@ -1,0 +1,16 @@
+Goodnight PC includes these free parts. Their licences are in this folder.
+
+HidSharp 2.6.4                    Apache-2.0  https://software.seekye.com/hidsharp
+.NET and Windows Desktop runtime  Microsoft .NET Library terms (NET runtime.txt)  https://github.com/dotnet
+LibreHardwareMonitorLib 0.9.6     MPL-2.0     https://github.com/LibreHardwareMonitor/LibreHardwareMonitor
+BlackSharp.Core 1.0.7             MPL-2.0     https://github.com/Blacktempel/BlackSharp
+DiskInfoToolkit 1.1.2             MPL-2.0     https://github.com/Blacktempel/DiskInfoToolkit
+RAMSPDToolkit-NDD 1.4.2           MPL-2.0     https://github.com/Blacktempel/RAMSPDToolkit
+Mono.Posix.NETStandard 1.0.0      MIT         https://github.com/mono/mono
+SmbusPIIX4.bin (PawnIO module)    LGPL-2.1    https://github.com/namazso/PawnIO.Modules
+
+They are used unchanged. The addresses above have their source code.
+
+Not included, only installed from its own source if you say yes:
+PawnIO driver   https://pawnio.eu
+OpenRGB         https://openrgb.org

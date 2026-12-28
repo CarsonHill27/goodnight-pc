@@ -1,0 +1,239 @@
+using System.IO;
+using Goodnight.Core;
+using Goodnight.Hardware;
+
+public class CurveTests
+{
+    [Theory]
+    [InlineData(25, 20)] [InlineData(34, 20)] [InlineData(38, 35)] [InlineData(42, 55)] [InlineData(49, 100)] [InlineData(65, 100)]
+    public void Night(double t, int duty) => Assert.Equal(duty, Curves.Fan(t, true));
+
+    [Theory]
+    [InlineData(25, 35)] [InlineData(35, 50)] [InlineData(40, 70)] [InlineData(48, 100)] [InlineData(60, 100)]
+    public void Day(double t, int duty) => Assert.Equal(duty, Curves.Fan(t, false));
+
+    [Fact]
+    public void Night_is_never_louder_than_day()
+    {
+        for (var t = 20.0; t < 60; t += 0.5) Assert.True(Curves.Fan(t, true) <= Curves.Fan(t, false), $"{t}");
+        Assert.All(Curves.Pump(true).Zip(Curves.Pump(false)), p => Assert.True(p.First <= p.Second));
+    }
+
+    [Fact]
+    public void Fans_creep_up_at_night_and_glide_down()
+    {
+        Assert.Equal(22, Curves.Step(20, 38, true));
+        Assert.Equal(50, Curves.Step(35, 35, false)); // by day it just speeds up
+        Assert.Equal(69, Curves.Step(70, 30, false));
+        Assert.Equal(20, Curves.Step(0, 30, true));   // Goodnight goes straight there
+        Assert.Equal(100, Curves.Step(20, null, true));
+        Assert.Equal(100, Curves.Step(20, 50, true));
+        var duty = 70;
+        for (var i = 0; i < 60; i++) duty = Curves.Step(duty, 30, true);
+        Assert.Equal(20, duty);
+    }
+
+    [Fact]
+    public void Wobbling_by_half_a_degree_changes_nothing()
+    {
+        var duty = Curves.Fan(38, true);
+        for (var i = 0; i < 20; i++) Assert.Equal(duty, duty = Curves.Step(duty, i % 2 == 0 ? 37.5 : 38, true));
+    }
+
+    [Theory]
+    [InlineData(null)] [InlineData(double.NaN)] [InlineData(0.0)] [InlineData(-4.0)] [InlineData(255.5)]
+    public void Bad_reading_means_full_speed(double? t)
+    {
+        Assert.Equal(100, Curves.Fan(t, true));
+        Assert.Equal(100, Curves.Fan(t, false));
+    }
+
+    [Fact]
+    public void Never_slows_as_it_warms()
+    {
+        foreach (var night in new[] { true, false })
+        {
+            var duties = Enumerable.Range(2, 190).Select(t => Curves.Fan(t / 2.0, night)).ToList();
+            Assert.Equal(duties.Order(), duties);
+            Assert.True(duties[0] >= Curves.NightFloor);
+        }
+        foreach (var night in new[] { true, false })
+        {
+            var pump = Curves.Pump(night);
+            Assert.Equal(40, pump.Length);
+            Assert.True(pump[0] >= 45);
+            Assert.Equal(100, pump[46 - 20]);
+            Assert.Equal(100, pump[^1]);
+            Assert.Equal(pump.Order(), pump);
+        }
+    }
+}
+
+public class MessageTests
+{
+    [Fact]
+    public void Fan_duty_goes_to_every_channel_and_stays_in_range()
+    {
+        Assert.Equal(new byte[] { 0x62, 0x01, 0x07, 40, 40, 40, 0 }, Messages.FanDuty(40)[..7]);
+        Assert.Equal(new byte[] { 0x62, 0x01, 0x07, 100, 100, 100 }, Messages.FanDuty(250)[..6]);
+    }
+
+    [Fact]
+    public void Pump_curve_and_screen()
+    {
+        var curve = Messages.PumpCurve(Curves.Pump(false));
+        Assert.Equal(new byte[] { 0x72, 0x01, 0, 0, 70 }, curve[..5]);
+        Assert.Equal(100, curve[43]);
+        Assert.Equal(0, curve[44]);
+        Assert.Equal(new byte[] { 0x30, 0x02, 0x01, 0, 0, 0, 1, 3 }, Messages.ScreenBrightness(-5, 3)[..8]);
+    }
+
+    [Fact]
+    public void Lights_are_sent_green_red_blue()
+    {
+        var m = Messages.FanLight(1, 10, 20, 30);
+        Assert.Equal(new byte[] { 0x22, 0x10, 0x02, 0, 20, 10, 30, 20, 10, 30 }, m[0][..10]);
+        Assert.Equal(new byte[] { 0x22, 0xA0, 0x02, 0, 1, 0, 0, 0x28, 0, 0, 0x80, 0, 0x32, 0, 0, 1 }, m[1][..16]);
+        Assert.All(m, x => Assert.Equal(64, x.Length));
+    }
+
+    [Fact]
+    public void Reads_what_the_devices_report()
+    {
+        var k = new byte[64];
+        (k[15], k[16], k[17], k[18], k[19]) = (38, 8, 0x0E, 0x0B, 100);
+        Assert.Equal((38.8, 2830, 100), Messages.ReadKraken(k));
+        var f = new byte[64];
+        (f[24], f[25], f[40]) = (0xD0, 0x04, 57);
+        Assert.Equal((1232, 57), Messages.ReadFan(f));
+    }
+}
+
+public class NightTests
+{
+    private sealed class World(params string[] broken) : IWorld
+    {
+        public readonly List<string> Log = [];
+        private string Do(string what)
+        {
+            Log.Add(what);
+            return broken.Contains(what) ? throw new InvalidOperationException("no reply") : "ok";
+        }
+        public string CloseCam() => Do("cam");
+        public string Sound(bool on) => Do("sound " + on);
+        public string PumpScreen(bool on) => Do("screen " + on);
+        public string FanLights(bool on) => Do("lights " + on);
+        public string BoardLights(bool on) => Do("board " + on);
+        public string RamLights(bool on) => Do("ram " + on);
+        public string GraphicsLights(bool on) => Do("graphics " + on);
+        public string MouseLights(bool on) => Do("mouse " + on);
+        public string KeyboardLights(bool on) => Do("keyboard " + on);
+        public string OtherLights(bool on) => Do("others " + on);
+        public string Limits(bool on) => Do("limits " + on);
+        public string Fans(bool night) => Do("fans " + night);
+        public string Shortcut(bool on) => Do("shortcut " + on);
+        public string Monitors(bool on) => Do("monitors " + on);
+        public IReadOnlyList<string> OpenGames() => ["Wow"];
+    }
+
+    private static readonly Action<string> Quiet = _ => { };
+
+    [Fact]
+    public void CAM_closes_first_and_screens_go_last()
+    {
+        var w = new World();
+        var shown = "";
+        Night.Begin(w, t => { shown = t; return true; }, Quiet);
+        Assert.Equal("cam", w.Log[0]);
+        Assert.Equal("monitors False", w.Log[^1]);
+        Assert.Contains("All good", shown);
+        Assert.Contains("Wow", shown);
+    }
+
+    [Fact]
+    public void One_failure_is_named_and_the_rest_still_run()
+    {
+        var w = new World("lights False");
+        var r = Night.Begin(w, _ => true, Quiet);
+        Assert.Equal("Fan lights: no reply", Night.Summary(r));
+        Assert.Equal("monitors False", w.Log[^1]);
+    }
+
+    [Theory]
+    [InlineData("fans True", "fans aren't")] [InlineData("shortcut True", "shortcut isn't")]
+    public void Screens_stay_on_when_it_would_not_be_safe(string broken, string why)
+    {
+        var w = new World(broken);
+        var told = "";
+        Night.Begin(w, _ => throw new Exception("must not ask"), t => told = t);
+        Assert.DoesNotContain("monitors False", w.Log);
+        Assert.Contains(why, told);
+    }
+
+    [Fact]
+    public void Keep_screens_on_is_respected()
+    {
+        var w = new World();
+        Night.Begin(w, _ => false, Quiet);
+        Assert.DoesNotContain("monitors False", w.Log);
+    }
+
+    [Fact]
+    public void Morning_wakes_screens_first_and_carries_on_after_a_failure()
+    {
+        var w = new World("monitors True");
+        var r = Night.End(w);
+        Assert.Equal(["monitors True", "sound True", "fans False", "screen True", "lights True", "board True", "ram True", "graphics True", "mouse True", "keyboard True", "others True", "limits False", "shortcut False"], w.Log);
+        Assert.Single(r, x => !x.Ok);
+    }
+}
+
+public class SettingsTests
+{
+    [Fact]
+    public void Survive_a_restart_and_a_damaged_file()
+    {
+        var path = Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N"), "settings.json");
+        var s = Settings.Load(path);
+        Assert.False(s.Night);
+        (s.Night, s.FanLight) = (true, "#FF0000");
+        s.Save();
+        Assert.True(Settings.Load(path).Night);
+        File.WriteAllText(path, "{broken");
+        Assert.Equal(Light.Rainbow, Settings.Load(path).FanLight);
+        File.WriteAllText(path, "{\"ScreenBrightness\": 900}");
+        Assert.Equal(100, Settings.Load(path).ScreenBrightness);
+        Directory.Delete(Path.GetDirectoryName(path)!, true);
+    }
+
+    [Fact]
+    public void Older_settings_and_saved_device_lights_are_kept()
+    {
+        var path = Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N"), "settings.json");
+        Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+        File.WriteAllText(path, "{\"BoardIsOurs\": true, \"NightGpuWatts\": 200, \"FanLight\": \"#0000FF\"}");
+        var s = Settings.Load(path);
+        Assert.Equal((true, 200, "#0000FF"), (s.LightsAreOurs, s.NightGpuWatts, s.FanLight));
+        var mode = new RgbMode("Breathing", 4, 0x41, 1, 9, 0, 0, 1, 1, 5, 0, 0, RgbMode.OwnColours, [0x0000FF]);
+        s.OtherSaved["Keyboard|1|usb"] = new(mode, [1, 2, 3]);
+        s.Save();
+        var back = Settings.Load(path).OtherSaved["Keyboard|1|usb"];
+        Assert.Equal([1u, 2, 3], back.Colours);
+        Assert.Equal(mode.Colours, back.Mode.Colours);
+        Assert.Equal(mode, back.Mode with { Colours = mode.Colours });
+        Directory.Delete(Path.GetDirectoryName(path)!, true);
+    }
+}
+
+public class AppsTests
+{
+    [Fact]
+    public void Finds_games_but_not_tools_or_helpers() => Assert.Equal(["Wow", "portal2"], Apps.GamesIn(
+    [
+        @"C:\Program Files (x86)\World of Warcraft\_forever_\Wow.exe",
+        @"C:\Program Files (x86)\World of Warcraft\_forever_\Utils\WowVoiceProxy.exe",
+        @"C:\Program Files (x86)\Steam\steamapps\common\Portal 2\portal2.exe",
+        @"C:\Program Files (x86)\Steam\steamapps\common\wallpaper_engine\wallpaper32.exe",
+        @"C:\Program Files\Unity\Hub\Editor\2022.3.22f1\Editor\Unity.exe", null,
+    ]).OrderBy(x => x == "portal2"));
+}

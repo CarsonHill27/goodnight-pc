@@ -1,0 +1,71 @@
+<Window x:Class="Goodnight.MainWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="Goodnight PC" Width="440" Height="788" ResizeMode="CanMinimize" WindowStyle="None"
+        Icon="app.ico" FontFamily="Bahnschrift, Segoe UI" FontSize="14" UseLayoutRounding="True"
+        Background="{DynamicResource Ground}" Foreground="{DynamicResource Ink}" TextOptions.TextFormattingMode="Ideal">
+  <WindowChrome.WindowChrome>
+    <WindowChrome CaptionHeight="44" GlassFrameThickness="0,0,0,1" CornerRadius="0" ResizeBorderThickness="0"/>
+  </WindowChrome.WindowChrome>
+  <Window.Resources><ResourceDictionary><ResourceDictionary.MergedDictionaries>
+    <ResourceDictionary Source="/GoodnightPC;component/Look.xaml"/>
+  </ResourceDictionary.MergedDictionaries></ResourceDictionary></Window.Resources>
+
+  <Grid x:Name="Root" Width="440">
+    <Grid.RowDefinitions><RowDefinition Height="316"/><RowDefinition/></Grid.RowDefinitions>
+
+    <Grid ClipToBounds="True">
+      <Rectangle><Rectangle.Fill>
+        <LinearGradientBrush StartPoint="0,0" EndPoint="0,1"><GradientStop x:Name="SkyTop" Offset="0"/><GradientStop x:Name="SkyLow" Offset="1"/></LinearGradientBrush>
+      </Rectangle.Fill></Rectangle>
+      <Canvas x:Name="Stars"/>
+      <Grid Width="196" Height="196" VerticalAlignment="Top" Margin="0,46,0,0">
+        <Grid.RenderTransform><TranslateTransform x:Name="DiscMove"/></Grid.RenderTransform>
+        <Ellipse Margin="16"><Ellipse.Fill><SolidColorBrush x:Name="DiscFill"/></Ellipse.Fill></Ellipse>
+        <Path x:Name="GaugeTrack" StrokeThickness="6" StrokeStartLineCap="Round" StrokeEndLineCap="Round" Stroke="#38FFFFFF"/>
+        <Path x:Name="Gauge" StrokeThickness="6" StrokeStartLineCap="Round" StrokeEndLineCap="Round" Stroke="{DynamicResource GaugeInk}"/>
+        <StackPanel VerticalAlignment="Center">
+          <TextBlock x:Name="Coolant" FontSize="54" HorizontalAlignment="Center" Foreground="{DynamicResource OnDisc}" Margin="10,0,0,0"/>
+          <TextBlock x:Name="CoolantLabel" Text="Coolant" HorizontalAlignment="Center" Foreground="{DynamicResource OnDisc}" Margin="0,-4,0,0"/>
+        </StackPanel>
+      </Grid>
+      <Path Data="M0,262 C70,222 150,226 226,256 C300,284 372,240 440,246 L440,316 L0,316 Z"><Path.Fill><SolidColorBrush x:Name="FarHill"/></Path.Fill></Path>
+      <Path Data="M0,296 C96,262 190,300 268,288 C340,276 396,286 440,300 L440,317 L0,317 Z" Fill="{DynamicResource Ground}"/>
+      <TextBlock Text="Goodnight PC" Margin="18,13,0,0" VerticalAlignment="Top" Foreground="{DynamicResource OnSky}"/>
+      <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Top" Margin="0,4,4,0">
+        <Button Style="{StaticResource Caption}" Content="&#xE921;" Click="Minimize" ToolTip="Minimize" AutomationProperties.Name="Minimize"/>
+        <Button Style="{StaticResource Caption}" Content="&#xE8BB;" Click="Hide" ToolTip="Close to the tray" AutomationProperties.Name="Close to the tray"/>
+      </StackPanel>
+    </Grid>
+
+    <Grid Grid.Row="1" Margin="28,6,28,22">
+      <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="*"/><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
+      <TextBlock x:Name="Heading" FontSize="25"/>
+      <TextBlock x:Name="Note" Grid.Row="1" Style="{StaticResource Soft}" Margin="0,4,0,0" LineHeight="19"/>
+
+      <UniformGrid Grid.Row="2" Margin="0,0,0,18" Rows="1">
+        <StackPanel><TextBlock x:Name="CpuTemp" FontSize="20"/><TextBlock Text="CPU" Style="{StaticResource Soft}"/></StackPanel>
+        <StackPanel><TextBlock x:Name="GpuTemp" FontSize="20"/><TextBlock Text="Graphics" Style="{StaticResource Soft}"/></StackPanel>
+        <StackPanel x:Name="FanColumn"><TextBlock x:Name="Fans" FontSize="20"/><TextBlock Text="Fan rpm" Style="{StaticResource Soft}"/></StackPanel>
+        <StackPanel x:Name="PumpColumn"><TextBlock x:Name="Pump" FontSize="20"/><TextBlock Text="Pump rpm" Style="{StaticResource Soft}"/></StackPanel>
+      </UniformGrid>
+
+      <Button x:Name="MainButton" Grid.Row="3" Style="{StaticResource Main}" Click="PressMain" IsDefault="True"/>
+
+      <StackPanel Grid.Row="4" Margin="0,18,0,0">
+        <Grid Height="36"><TextBlock Text="Lights" VerticalAlignment="Center"/>
+          <StackPanel x:Name="Swatches" Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center"/></Grid>
+        <Grid Height="36"><TextBlock Text="Lights from other brands" VerticalAlignment="Center"/>
+          <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center">
+            <TextBlock x:Name="OtherText" Style="{StaticResource Soft}" VerticalAlignment="Center" Margin="0,0,12,0"/>
+            <Button x:Name="OtherGet" Style="{StaticResource Quiet}" Content="Get OpenRGB" Click="GetOther" ToolTip="Installs OpenRGB, a free program that knows most brands of lights"/>
+            <CheckBox x:Name="OtherSwitch" Style="{StaticResource Switch}" Click="ToggleOther" AutomationProperties.Name="Lights from other brands"/>
+          </StackPanel></Grid>
+        <Grid x:Name="PumpRow" Height="36"><TextBlock Text="Pump screen" VerticalAlignment="Center"/>
+          <Button x:Name="TurnButton" Style="{StaticResource Quiet}" Content="Turn" Click="TurnScreen" HorizontalAlignment="Right" VerticalAlignment="Center" Margin="0,0,58,0" ToolTip="Turn the picture a quarter"/><CheckBox x:Name="ScreenSwitch" Style="{StaticResource Switch}" Click="ToggleScreen" AutomationProperties.Name="Pump screen"/></Grid>
+        <Grid Height="36"><TextBlock Text="Hold back CPU and graphics at night" VerticalAlignment="Center"/><CheckBox x:Name="LimitSwitch" Style="{StaticResource Switch}" Click="ToggleLimits" AutomationProperties.Name="Hold back CPU and graphics at night"/></Grid>
+        <Grid Height="36"><TextBlock x:Name="StartText" VerticalAlignment="Center"/><CheckBox x:Name="StartSwitch" Style="{StaticResource Switch}" Click="ToggleStart" AutomationProperties.Name="Start with Windows"/></Grid>
+      </StackPanel>
+    </Grid>
+  </Grid>
+</Window>
