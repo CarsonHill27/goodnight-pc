@@ -14,6 +14,7 @@ if ($LASTEXITCODE) { throw 'The helper build failed.' }
 Copy-Item "$PSScriptRoot\install.ps1", "$PSScriptRoot\setup-helper.ps1", "$PSScriptRoot\uninstall.ps1", "$PSScriptRoot\package\setup.ps1" $files
 Copy-Item "$PSScriptRoot\package\licences" $files -Recurse
 Copy-Item "$PSScriptRoot\package\Set up Goodnight PC.cmd", "$PSScriptRoot\package\README.txt" $top
+Copy-Item "$PSScriptRoot\LICENSE" "$top\LICENSE.txt"
 # Nothing about the PC it was built on may travel along..
 $inside = Get-ChildItem "$PSScriptRoot\src\Goodnight\obj\Release" -Recurse -Filter GoodnightPC.dll
 if (-not $inside) { throw 'The app itself is missing, so it could not be checked.' }

@@ -53,4 +53,8 @@ With the .NET 10 SDK:
 dotnet test tests/Goodnight.Tests
 ```
 
-Bundled parts and their licences are in [package/licences](package/licences).
+[AGENTS.md](AGENTS.md) explains how the code fits together and the safety rules for changing it, for people and coding agents.
+
+## Licence
+
+Goodnight PC is under the [MIT licence](LICENSE). The parts bundled with it keep [their own licences](package/licences).
