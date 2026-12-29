@@ -24,6 +24,7 @@ public interface IHost
     void TakeOverFromCam();
     void LightsChanged();
     void ScreenChanged();
+    void ThemeChanged();
     bool CanLimit { get; }
     void LimitsChanged();
     bool HasCam { get; }
@@ -36,12 +37,12 @@ public interface IHost
 public partial class MainWindow : Window
 {
     private const int CountdownSeconds = 10;
-    private const double FullHeight = 788, RowHeight = 36;
+    private const double FullHeight = 882, RowHeight = 36;
 
     private readonly IHost _host;
     private readonly DispatcherTimer _countdown = new() { Interval = TimeSpan.FromSeconds(1) };
     private TaskCompletionSource<bool>? _darken;
-    private bool _busy, _night, _camHasCooler;
+    private bool _busy, _night, _camHasCooler, _dark;
     private int _left;
     private double _scale = 1;
     private string? _result;
@@ -66,6 +67,7 @@ public partial class MainWindow : Window
         GaugeTrack.Data = Arc(1);
         _countdown.Tick += (_, _) => { if (--_left <= 0) EndCountdown(true); else Refresh(); };
         _night = host.Settings.Night;
+        _dark = Look.IsDark(host.Settings);
         Paint(false);
         Refresh();
         SourceInitialized += (_, _) =>
@@ -80,6 +82,9 @@ public partial class MainWindow : Window
     public void Refresh()
     {
         var now = _host.Now;
+        var dark = Look.IsDark(_host.Settings);
+        if (dark != _dark) { _dark = dark; Paint(false); }
+        DarkSwitch.IsChecked = _dark;
         _camHasCooler = !now.Connected && now.Problem?.Contains("CAM") == true;
         var dial = Look.Dial(now);
         (Coolant.Text, CoolantLabel.Text) = (dial.Number, dial.Label);
@@ -100,6 +105,21 @@ public partial class MainWindow : Window
         Fans.Text = now.Connected ? $"{now.FanRpm:N0}" : "\u2013";
         Fans.ToolTip = $"{now.FanDuty}%";
         Pump.Text = now.Connected ? $"{now.PumpRpm:N0}" : "\u2013";
+        var u = now.Usage;
+        CpuLoad.Text = Usage.FormatPercent(u?.CpuLoad);
+        CpuBar.Value = u?.CpuLoad ?? 0;
+        CpuBar.Foreground = Look.BarBrush(Resources, u?.CpuLoad);
+        GpuLoad.Text = Usage.FormatPercent(u?.GpuLoad);
+        GpuBar.Value = u?.GpuLoad ?? 0;
+        GpuBar.Foreground = Look.BarBrush(Resources, u?.GpuLoad);
+        RamLoad.Text = Usage.FormatPercent(u?.RamLoad);
+        RamBar.Value = u?.RamLoad ?? 0;
+        RamBar.Foreground = Look.BarBrush(Resources, u?.RamLoad);
+        VramLoad.Text = Usage.FormatPercent(u?.VramLoad);
+        VramBar.Value = u?.VramLoad ?? 0;
+        VramBar.Foreground = Look.BarBrush(Resources, u?.VramLoad);
+        RamColumn.ToolTip = Usage.FormatMemoryTooltip("Memory", u?.RamUsedGb, u?.RamTotalGb);
+        VramColumn.ToolTip = Usage.FormatMemoryTooltip("Video memory", u?.VramUsedGb, u?.VramTotalGb);
         LimitSwitch.IsEnabled = _host.CanLimit;
         LimitSwitch.ToolTip = _host.CanLimit ? null : "This needs the helper, which setup can add";
         LimitSwitch.Opacity = _host.CanLimit ? 1 : 0.4;
@@ -146,7 +166,8 @@ public partial class MainWindow : Window
     private void Paint(bool animate)
     {
         var n = _night;
-        Look.Paint(Resources, n);
+        var palette = Look.Palette(n, _dark);
+        Look.Paint(Resources, n, _dark);
         var time = TimeSpan.FromMilliseconds(animate && SystemParameters.ClientAreaAnimation ? 1100 : 0);
         void To(DependencyObject target, DependencyProperty property, object value, AnimationTimeline change)
         {
@@ -160,11 +181,11 @@ public partial class MainWindow : Window
             ((IAnimatable)target).BeginAnimation(property, change);
         }
         void Fade(DependencyObject target, DependencyProperty property, string hex) => To(target, property, Look.C(hex), new ColorAnimation(Look.C(hex), time));
-        Fade(SkyTop, GradientStop.ColorProperty, n ? "#14163C" : "#9DB9E8");
-        Fade(SkyLow, GradientStop.ColorProperty, n ? "#4A3A7E" : "#F9D3C4");
-        Fade(FarHill, SolidColorBrush.ColorProperty, n ? "#27285A" : "#C9BBDD");
-        Fade(DiscFill, SolidColorBrush.ColorProperty, n ? "#F1E6CF" : "#FFD98A");
-        To(Stars, OpacityProperty, n ? 1.0 : 0.0, new DoubleAnimation(n ? 1 : 0, time));
+        Fade(SkyTop, GradientStop.ColorProperty, palette.SkyTop);
+        Fade(SkyLow, GradientStop.ColorProperty, palette.SkyLow);
+        Fade(FarHill, SolidColorBrush.ColorProperty, palette.FarHill);
+        Fade(DiscFill, SolidColorBrush.ColorProperty, palette.DiscFill);
+        To(Stars, OpacityProperty, palette.StarOpacity, new DoubleAnimation(palette.StarOpacity, time));
         if (time > TimeSpan.Zero)
         {
             // The sun sets behind the hills and comes back as the moon, or the other way round.
@@ -297,6 +318,12 @@ public partial class MainWindow : Window
     }
 
     private void ToggleStart(object sender, RoutedEventArgs e) => _host.StartsWithWindows = StartSwitch.IsChecked == true;
+
+    private void ToggleDark(object sender, RoutedEventArgs e)
+    {
+        _host.Settings.DarkMode = DarkSwitch.IsChecked == true;
+        _host.ThemeChanged();
+    }
 
     private async Task Change(Action change)
     {

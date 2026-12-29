@@ -16,13 +16,22 @@ It needs 64-bit Windows 10 or 11 on an Intel or AMD PC. To remove it, use Instal
 
 ## What it does at night
 
-- Mutes the sound.
-- Turns the screens off, and keeps them off when a program moves the mouse. A screen that can't be switched off, like most laptop screens, goes black.
-- Turns the lights off.
+- Mutes every connected sound output, including any plugged in overnight. Volumes and the microphone aren't touched, and anything you unmute yourself stays on.
+- Turns the screens off, and keeps them off when a program moves the mouse. A screen that can't be switched off, like most laptop screens, goes black. Windows' screen timeout is held off while night mode is active.
+- Turns the lights off, plus the screen on an NZXT Kraken Z cooler (which shows a live CPU/GPU/coolant dial by day).
 - Quiets the fans, only with an NZXT Kraken Z cooler and the NZXT RGB & Fan Controller. On any other PC it never touches the fans.
 - With the optional helper, holds back the CPU and an NVIDIA graphics card so the PC runs cooler and quieter. Work takes somewhat longer.
+- Lists any open games as a reminder without closing them.
 
-It never sleeps, locks or signs out.
+If the fan step or the `Ctrl+Alt+M` morning shortcut fails, the screens stay on. Goodnight PC never sleeps, locks or signs out.
+
+You can run Goodnight or Good morning from the main window, the icon beside the clock, the taskbar right-click menu, or `Ctrl+Alt+M` at night. A small watcher process restarts the app if it crashes. Settings and `goodnight.log` are in `%LOCALAPPDATA%\GoodnightPC`.
+
+## Live usage and themes
+
+- The main window and the taskbar popup both show live CPU, GPU, RAM and VRAM use as percentages, with thin load bars that turn amber at 80% and red at 95%. Hover over the RAM or VRAM numbers to see used and total GB.
+- GPU and VRAM load comes from NVIDIA's own driver library (`nvml.dll`). CPU and RAM use built-in Windows calls, so nothing extra is needed and no admin rights are required. A reading that isn't available shows a dash (`–`).
+- A dark mode switch in the window (and a button in the taskbar popup) follows Windows' light or dark setting until you pick one yourself. Night mode is always pure black `#000000` for OLED screens, whatever the day setting is.
 
 ## Lights
 
@@ -42,6 +51,8 @@ Other brands go through [OpenRGB](https://openrgb.org), a separate free program 
 
 Setup asks whether you want it. It is a small Windows service with administrator rights that reads the CPU temperature, applies the night limits and controls the Corsair memory lights. It installs the PawnIO hardware driver, which some games' anti-cheat may object to. Everything else works without it.
 
+By default it caps an NVIDIA graphics card at 70% of its normal limit (never below half or the card's own minimum) and turns CPU boost off. If the app closes or stops checking in for 90 seconds, the daytime limits come back by themselves. Run `.\setup-helper.ps1 -Remove` (or uninstall Goodnight PC) to remove it.
+
 ## Build it yourself
 
 With the .NET 10 SDK:
@@ -49,7 +60,8 @@ With the .NET 10 SDK:
 ```powershell
 .\install.ps1        # build and install the app
 .\setup-helper.ps1   # build and install the helper
-.\package.ps1        # make the zip
+.\uninstall.ps1      # remove the app, helper and startup entries
+.\package.ps1        # make the zip (stops if it finds personal info)
 dotnet test tests/Goodnight.Tests
 ```
 

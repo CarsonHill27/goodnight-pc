@@ -1,6 +1,7 @@
 using System.Runtime.InteropServices;
 using System.Windows;
 using System.Windows.Interop;
+using Goodnight.Core;
 using Forms = System.Windows.Forms;
 
 namespace Goodnight;
@@ -35,21 +36,48 @@ public partial class QuickPanel : Window
     public void Refresh()
     {
         var (now, night) = (_host.Now, _host.Settings.Night);
-        Look.Paint(Resources, night);
-        SkyTop.Color = Look.C(night ? "#14163C" : "#9DB9E8");
-        SkyLow.Color = Look.C(night ? "#4A3A7E" : "#F9D3C4");
-        Disc.Color = Look.C(night ? "#F1E6CF" : "#FFD98A");
+        var dark = Look.IsDark(_host.Settings);
+        var palette = Look.Palette(night, dark);
+        Look.Paint(Resources, night, dark);
+        SkyTop.Color = Look.C(palette.SkyTop);
+        SkyLow.Color = Look.C(palette.SkyLow);
+        Disc.Color = Look.C(palette.DiscFill);
+        ThemeButton.Content = dark ? "\uE706" : "\uE708";
+        ThemeButton.ToolTip = dark
+            ? "Switch to the light daytime theme. Goodnight is always OLED black."
+            : "Switch to the dark daytime theme. Goodnight is always OLED black.";
         var dial = Look.Dial(now);
         Coolant.Text = dial.Number;
         FanColumn.Visibility = now.HasCooler ? Visibility.Visible : Visibility.Collapsed;
         CpuTemp.Text = now.Cpu is { } cpu ? $"{cpu:0}\u00B0" : "\u2013";
         GpuTemp.Text = now.Gpu is { } g ? $"{g}\u00B0" : "\u2013";
         Fans.Text = now.Connected ? $"{now.FanDuty}%" : "\u2013";
+        var u = now.Usage;
+        CpuLoad.Text = Usage.FormatPercent(u?.CpuLoad);
+        CpuBar.Value = u?.CpuLoad ?? 0;
+        CpuBar.Foreground = Look.BarBrush(Resources, u?.CpuLoad);
+        GpuLoad.Text = Usage.FormatPercent(u?.GpuLoad);
+        GpuBar.Value = u?.GpuLoad ?? 0;
+        GpuBar.Foreground = Look.BarBrush(Resources, u?.GpuLoad);
+        RamLoad.Text = Usage.FormatPercent(u?.RamLoad);
+        RamBar.Value = u?.RamLoad ?? 0;
+        RamBar.Foreground = Look.BarBrush(Resources, u?.RamLoad);
+        VramLoad.Text = Usage.FormatPercent(u?.VramLoad);
+        VramBar.Value = u?.VramLoad ?? 0;
+        VramBar.Foreground = Look.BarBrush(Resources, u?.VramLoad);
+        RamColumn.ToolTip = Usage.FormatMemoryTooltip("Memory", u?.RamUsedGb, u?.RamTotalGb);
+        VramColumn.ToolTip = Usage.FormatMemoryTooltip("Video memory", u?.VramUsedGb, u?.VramTotalGb);
         var problem = now.Alert ?? now.Problem;
         Heading.Text = problem != null ? "Check the cooler" : night ? "Night settings on" : "All good";
         Note.Text = problem == null ? dial.Label.Length > 0 ? dial.Label + " temperature" : "" : problem.Length > 46 ? "Open the app for details." : problem;
         MainButton.Content = night ? "Good morning" : "Goodnight";
         Look.MarkSwatches(Swatches, _host.Settings);
+    }
+
+    private void ToggleDark(object sender, RoutedEventArgs e)
+    {
+        _host.Settings.DarkMode = !Look.IsDark(_host.Settings);
+        _host.ThemeChanged();
     }
 
     /// <summary>Clicking the icon again closes it. That click has already taken focus away, so check how long ago that was.</summary>

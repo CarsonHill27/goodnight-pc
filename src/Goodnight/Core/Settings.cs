@@ -36,6 +36,8 @@ public sealed class Settings
     public bool OtherChanged { get; set; }
     public bool ShownByClock { get; set; }            // so hiding the icon later is respected
     public string? CamStartup { get; set; }           // CAM's own startup command, so it can be put back
+    /// <summary>Dark or light window. Nothing here means it follows the Windows theme.</summary>
+    public bool? DarkMode { get; set; }
 
     public static string Folder { get; } =
         Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "GoodnightPC");

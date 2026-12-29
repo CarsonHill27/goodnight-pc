@@ -9,7 +9,7 @@ public class CurveTests
     public void Night(double t, int duty) => Assert.Equal(duty, Curves.Fan(t, true));
 
     [Theory]
-    [InlineData(25, 35)] [InlineData(35, 50)] [InlineData(40, 70)] [InlineData(48, 100)] [InlineData(60, 100)]
+    [InlineData(25, 50)] [InlineData(35, 60)] [InlineData(40, 75)] [InlineData(44, 90)] [InlineData(48, 100)] [InlineData(60, 100)]
     public void Day(double t, int duty) => Assert.Equal(duty, Curves.Fan(t, false));
 
     [Fact]
@@ -23,7 +23,7 @@ public class CurveTests
     public void Fans_creep_up_at_night_and_glide_down()
     {
         Assert.Equal(22, Curves.Step(20, 38, true));
-        Assert.Equal(50, Curves.Step(35, 35, false)); // by day it just speeds up
+        Assert.Equal(60, Curves.Step(50, 35, false)); // by day it just speeds up
         Assert.Equal(69, Curves.Step(70, 30, false));
         Assert.Equal(20, Curves.Step(0, 30, true));   // Goodnight goes straight there
         Assert.Equal(100, Curves.Step(20, null, true));
@@ -65,7 +65,13 @@ public class CurveTests
             Assert.Equal(100, pump[46 - 20]);
             Assert.Equal(100, pump[^1]);
             Assert.Equal(pump.Order(), pump);
+            var fan = Curves.KrakenFan(night);
+            Assert.Equal(40, fan.Length);
+            Assert.True(fan[0] >= (night ? Curves.KrakenNightFloor : Curves.NightFloor));
+            Assert.Equal(100, fan[^1]);
+            Assert.Equal(fan.Order(), fan);
         }
+        Assert.All(Curves.KrakenFan(true).Zip(Curves.KrakenFan(false)), p => Assert.True(p.First <= p.Second));
     }
 }
 
@@ -86,6 +92,12 @@ public class MessageTests
         Assert.Equal(100, curve[43]);
         Assert.Equal(0, curve[44]);
         Assert.Equal(new byte[] { 0x30, 0x02, 0x01, 0, 0, 0, 1, 3 }, Messages.ScreenBrightness(-5, 3)[..8]);
+        var fanCurve = Messages.KrakenFanCurve(Curves.KrakenFan(true));
+        Assert.Equal(new byte[] { 0x72, 0x02, 0, 0, Curves.KrakenNightFloor }, fanCurve[..5]);
+        Assert.Equal(100, fanCurve[43]);
+        Assert.Equal(0, fanCurve[44]);
+        Assert.Equal(new byte[] { 0x72, 0x02, 0, 0, 100 }, Messages.KrakenFanFlatOut[..5]);
+        Assert.Equal(100, Messages.KrakenFanFlatOut[43]);
     }
 
     [Fact]
@@ -102,10 +114,13 @@ public class MessageTests
     {
         var k = new byte[64];
         (k[15], k[16], k[17], k[18], k[19]) = (38, 8, 0x0E, 0x0B, 100);
+        (k[23], k[24], k[25]) = (0x5E, 0x03, 50);
         Assert.Equal((38.8, 2830, 100), Messages.ReadKraken(k));
+        Assert.Equal((862, 50), Messages.ReadKrakenFan(k));
         var f = new byte[64];
-        (f[24], f[25], f[40]) = (0xD0, 0x04, 57);
+        (f[24], f[25], f[40], f[41], f[42]) = (0xD0, 0x04, 57, 56, 55);
         Assert.Equal((1232, 57), Messages.ReadFan(f));
+        Assert.Equal((57, 56, 55), Messages.ReadFanDuties(f));
     }
 }
 

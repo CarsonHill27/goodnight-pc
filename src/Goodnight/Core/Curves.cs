@@ -9,11 +9,14 @@ public static class Curves
     /// </summary>
     public const int NightFloor = 20;
 
+    /// <summary>Safer floor for the Kraken Z radiator fan header until its own stall speed is measured.</summary>
+    public const int KrakenNightFloor = 25;
+
     /// <summary>What the fans are left at when nothing is controlling them.</summary>
     public const int HandOver = 70;
 
-    // Day: calmer than CAM while idle, stronger than CAM once there is real heat.
-    private static readonly (double Temp, int Duty)[] DayPoints = [(30, 35), (35, 50), (40, 70), (44, 85), (48, 100)];
+    // Day: performance-driven baseline matching CAM's Performance floor, ramping stronger once warm.
+    private static readonly (double Temp, int Duty)[] DayPoints = [(30, 50), (35, 60), (40, 75), (44, 90), (48, 100)];
 
     // Night: barely audible until the coolant is warmer than a full CPU load alone makes it, then firmly up.
     private static readonly (double Temp, int Duty)[] NightPoints = [(34, NightFloor), (38, 35), (42, 55), (46, 80), (49, 100)];
@@ -39,6 +42,10 @@ public static class Curves
 
     /// <summary>One duty for each degree from 20 to 59, the form the cooler stores.</summary>
     public static byte[] Pump(bool night) => [.. Enumerable.Range(20, 40).Select(t => (byte)At(night ? NightPump : DayPump, t))];
+
+    /// <summary>One duty for each degree from 20 to 59, stored inside the cooler for its own fan header.</summary>
+    public static byte[] KrakenFan(bool night) =>
+        [.. Enumerable.Range(20, 40).Select(t => (byte)(night ? Math.Max(KrakenNightFloor, Fan(t, true)) : Fan(t, false)))];
 
     private static int At((double Temp, int Duty)[] points, double? reading)
     {

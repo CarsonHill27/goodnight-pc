@@ -18,16 +18,35 @@ It needs 64-bit Windows 10 or 11 on an Intel or AMD PC.
 
 WHAT IT DOES AT NIGHT
 
-- Mutes the sound.
+- Mutes all sound outputs, including any plugged in overnight. Volumes and the
+  microphone stay as they are, and anything you unmute yourself stays on.
 - Turns the screens off, and keeps them off when a program moves the mouse.
   A screen that can't be switched off, like most laptop screens, goes black.
-- Turns lights off (see below).
-- With the helper: holds back the CPU and an NVIDIA graphics card, so the PC
-  runs cooler and quieter. Your work takes somewhat longer.
+- Turns lights off (see below), plus the screen on an NZXT Kraken Z cooler.
+- With the helper: holds back the CPU and an NVIDIA graphics card (70% of its
+  normal limit by default, never under half), so the PC runs cooler and quieter.
+  Your work takes somewhat longer. Limits lift by themselves after 90 seconds
+  if the app stops checking in.
 - Quiets the fans, only with an NZXT Kraken Z cooler AND the NZXT RGB & Fan
   Controller. On any other PC it never touches your fans.
+- Lists any open games as a reminder without closing them.
 
-The PC does not sleep, lock or sign out.
+If the fans or Ctrl+Alt+M fail, the screens stay on. The PC does not sleep,
+lock or sign out. You can run Goodnight or Good morning from the window, the
+icon beside the clock, the taskbar right-click menu, or Ctrl+Alt+M at night.
+
+
+WHAT YOU SEE
+
+- The window and the taskbar popup show live CPU, GPU, RAM and VRAM use in
+  percent, with thin bars that turn amber at 80% and red at 95%. Handy when
+  a local AI model or other heavy work is running. Hover over the RAM or VRAM
+  numbers to see used and total GB.
+- GPU and VRAM use comes from NVIDIA's own driver library; CPU and RAM use
+  built-in Windows calls. No extra software and no admin rights. A reading
+  that is not available shows a dash.
+- A dark mode switch follows Windows until you pick one yourself. At night the
+  window is always pure black, which suits OLED screens.
 
 
 LIGHTS
@@ -66,7 +85,7 @@ GOOD TO KNOW
   only if you say yes.
 - Removed your NZXT cooler? Delete %LOCALAPPDATA%\GoodnightPC\settings.json, or
   the app keeps warning that it is missing.
-- What it did is written in %LOCALAPPDATA%\GoodnightPC.
+- What it did is written in %LOCALAPPDATA%\GoodnightPC\goodnight.log.
 
 REMOVE
 

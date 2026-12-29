@@ -17,6 +17,8 @@ public static class Messages
     public static readonly byte[] KrakenStatus = Pad(0x74, 0x01), ScreenInfo = Pad(0x30, 0x01), ScreenShowsCoolant = Pad(0x38, 0x01, 0x02);
     public static byte[] PumpFlatOut => PumpCurve([.. Enumerable.Repeat((byte)100, 40)]);
     public static byte[] PumpCurve(byte[] duties) => Pad([0x72, 0x01, 0, 0, .. duties]);
+    public static byte[] KrakenFanFlatOut => KrakenFanCurve([.. Enumerable.Repeat((byte)100, 40)]);
+    public static byte[] KrakenFanCurve(byte[] duties) => Pad([0x72, 0x02, 0, 0, .. duties]);
     public static byte[] ScreenBrightness(int percent, byte orientation) =>
         Pad(0x30, 0x02, 0x01, (byte)Math.Clamp(percent, 0, 100), 0, 0, 1, orientation);
 
@@ -44,5 +46,9 @@ public static class Messages
     public static (double Coolant, int PumpRpm, int PumpDuty) ReadKraken(byte[] m) =>
         (m[15] + m[16] / 10.0, m[18] << 8 | m[17], m[19]);
 
+    public static (int Rpm, int Duty) ReadKrakenFan(byte[] m) => (m[24] << 8 | m[23], m[25]);
+
     public static (int Rpm, int Duty) ReadFan(byte[] m) => (m[25] << 8 | m[24], m[40]);
+
+    public static (int Fan1, int Fan2, int Fan3) ReadFanDuties(byte[] m) => (m[40], m[41], m[42]);
 }

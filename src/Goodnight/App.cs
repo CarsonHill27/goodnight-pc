@@ -237,6 +237,7 @@ public sealed class App : Application, IHost
     public IReadOnlyList<StepResult> BeginNight(Func<string, bool> mayDarken, Action<string> tell) => Logged("night", Night.Begin(_world, mayDarken, tell));
     public IReadOnlyList<StepResult> EndNight() => Logged("morning", Night.End(_world));
     public void LimitsChanged() { Settings.Save(); _helper.Apply(); }
+    public void ThemeChanged() { Settings.Save(); _window.Refresh(); if (_panel.IsVisible) _panel.Refresh(); }
     public void LightsChanged()
     {
         Settings.Save();
