@@ -45,12 +45,15 @@ Settings and the log (`goodnight.log`, rotated to `goodnight.log.old` past 1 MB)
 
 ## Safety rules
 
-- Never close, suspend or restart the user's programs or games. Never sleep, lock or sign out. NZXT CAM is the one exception, and only when this app takes over its cooler. The night-apps switch is the other exception: with it on (`CloseAppsAtNight`, off by default), Goodnight closes Wallpaper Engine, Discord and Steam, and Good morning opens what it closed again, using the paths saved when it closed them. Steam is asked to close first and gets 15 seconds.
+- Never close, suspend or restart the user's programs or games. Never sleep, lock or sign out. NZXT CAM is the one exception, and only when this app takes over its cooler. The night-apps switch is the other exception: with it on (`CloseAppsAtNight`, off by default), Goodnight closes Wallpaper Engine, Discord and Steam, and Good morning opens what it closed again, using the paths saved when it closed them. Steam is asked to close first and gets 15 seconds. Only each app's own program is saved, never its helper programs, and one that won't open again is a failed step that is kept for the next Good morning.
 - Never control a fan or pump on hardware that hasn't been tested. Without the known NZXT parts, leave cooling to the PC.
 - If a temperature can't be trusted, run the fans at full speed. A cooler that was found once and then disappears is an error, not a PC without one.
 - `Core/Health.cs` forces full speed after 4 consecutive bad readings: pump `< 800 rpm`, fan `< 200 rpm` (at `>= 15%` duty), or coolant `>= 55 °C` (clears at `<= 51 °C`). CPU `>= 85 °C` for 4 readings switches from the quiet night curve to a hot curve stronger than the day curve until it drops to `<= 75 °C`. The same 4-reading patience drives the heat alert: CPU `>= 85 °C` or graphics `>= 83 °C` puts a red `!` on the tray icon, and a balloon tip naming the chip only shows with the `HeatPopups` switch on (off by default); while it cools it says "Cooling down" and clears once both drop to `<= 75 °C`.
 - Don't lower the night curves in `Core/Curves.cs` without measuring under full load. The current ones were measured on one PC.
 - A failed step is named and never stops the others. Screens stay on if the `Fans` or `Morning shortcut` step fails.
+- `Engine.SetNight` saves the night setting before it waits for the cooler, so a failed fan step still leaves Good morning on the button. Keep that order.
+- When the app closes, it puts the case fans at `Curves.HandOver` and the pump and cooler fan on their day curves.
+- `Engine` keeps the chip heat counters (`_chips`) when the cooler reconnects; only the cooler's own counters (`_health`) start over.
 - Save the daytime value before changing anything, and restore that value, not an assumed default. Pressing Goodnight twice must not overwrite it.
 - The helper runs with full rights. Keep its command list short and check every argument. Never let it run a program or open a path that a request names. Install it only in `C:\Program Files\GoodnightPC`, and don't publish it as a single self-extracting file (that unpacks files into a folder other programs can write to).
 - On the memory bus, use only addresses 0x18 to 0x1F (enforced in both `Ram.cs` and `Smbus.cs`), and write light settings only after the stick has identified itself. Nearby addresses hold the memory's own settings and power chips.
@@ -73,6 +76,14 @@ These do nothing unless you set the variable. Ask the PC's owner before running 
 | `GOODNIGHT_CALIBRATE_SECONDS` | Optional load duration override for `GOODNIGHT_CALIBRATE` (default 1200) |
 | `GOODNIGHT_OPENRGB` | Port of an OpenRGB set up with only its pretend "Debug" devices. The test refuses real ones |
 | `GOODNIGHT_PREVIEW` | Harmless. A folder that gets pictures of the window in each state |
+
+## Releasing
+
+1. Raise `<Version>` in `src/Goodnight/Goodnight.csproj` and run the tests.
+2. If the window changed, set `GOODNIGHT_PREVIEW` to a folder, run the tests and copy `day.png` and `night.png` to `pictures/`.
+3. Run `.\package.ps1`. It makes `dist\Goodnight PC.zip` and stops if it finds personal details.
+4. Tag the commit `v<version>` and attach the zip to a GitHub release as `Goodnight.PC.zip`, the name the README uses.
+5. Commit with a GitHub no-reply address. `package.ps1` checks the zip, not the commits.
 
 ## Adding support for a light
 

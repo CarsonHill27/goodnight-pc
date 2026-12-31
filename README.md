@@ -10,7 +10,7 @@ One click makes a Windows PC dark and quiet for the night while everything you h
 2. Double-click **Set up Goodnight PC**.
 3. Windows may warn that the publisher is unknown, because the app isn't signed. If you want to go ahead, click **More info**, then **Run anyway**.
 
-It needs 64-bit Windows 10 or 11 on an Intel or AMD PC. To remove it, use Installed apps in Windows Settings.
+It needs 64-bit Windows 10 or 11 on an Intel or AMD PC. To update, do the same with the newer zip; your settings are kept. To remove it, use Installed apps in Windows Settings.
 
 **This was made and tried on one PC.** Other hardware should work as described but hasn't been tested. There is no warranty.
 
@@ -22,9 +22,9 @@ It needs 64-bit Windows 10 or 11 on an Intel or AMD PC. To remove it, use Instal
 - Quiets the fans, only with an NZXT Kraken Z cooler and the NZXT RGB & Fan Controller. On any other PC it never touches the fans.
 - With the optional helper, holds back the CPU and an NVIDIA graphics card so the PC runs cooler and quieter. Work takes somewhat longer.
 - Lists any open games as a reminder without closing them.
-- Closes Wallpaper Engine, Discord and Steam at Goodnight and opens them again in the morning, but only when you turn on the **Close Discord, Steam, Wallpaper Engine at night** switch in the window. It's off by default, and games are never closed. Steam is asked to close and gets 15 seconds before it is forced.
+- Closes Wallpaper Engine, Discord and Steam at Goodnight and opens them again in the morning, but only when you turn on the **Close Discord, Steam, Wallpaper Engine at night** switch in the window. It's off by default, and games are never closed. Steam is asked to close and gets 15 seconds before it is forced. An app that won't open again is named in the window and tried again the next time you press Good morning.
 
-If the fan step or the `Ctrl+Alt+M` morning shortcut fails, the screens stay on. Goodnight PC never sleeps, locks or signs out.
+If the fan step or the `Ctrl+Alt+M` morning shortcut fails, the screens stay on and the button changes to **Good morning**, so you can undo the rest. Goodnight PC never sleeps, locks or signs out.
 
 You can run Goodnight or Good morning from the main window, the icon beside the clock, the taskbar right-click menu, or `Ctrl+Alt+M` at night. A small watcher process restarts the app if it crashes. Settings and `goodnight.log` are in `%LOCALAPPDATA%\GoodnightPC`.
 
@@ -33,7 +33,7 @@ You can run Goodnight or Good morning from the main window, the icon beside the 
 - The main window and the taskbar popup both show live CPU, GPU, RAM and VRAM use as percentages, with thin load bars that turn amber at 80% and red at 95%. Hover over the RAM or VRAM numbers to see used and total GB.
 - GPU and VRAM load comes from NVIDIA's own driver library (`nvml.dll`). CPU and RAM use built-in Windows calls, so nothing extra is needed and no admin rights are required. A reading that isn't available shows a dash (`–`).
 - A dark mode switch in the window (and a button in the taskbar popup) follows Windows' light or dark setting until you pick one yourself; **Follow Windows** beside the switch goes back to that. Night mode is always pure black `#000000` for OLED screens, whatever the day setting is.
-- If the CPU (85 °C) or graphics card (83 °C) stays hot for a few readings in a row, a red exclamation mark appears on the clock icon. The window heading shows **Running hot**, then **Cooling down** while it falls, and clears once both are 75 °C or below. While the CPU stays that hot, the fans and pump also run on a harder curve than the daytime one, until it drops below 75 °C. A hot graphics card only gets the alert: its heat never passes through the loop the fans cool. Nothing pops up by default; the **Pop up a warning when the PC runs hot** switch in the window turns on a balloon tip that names the chip.
+- If the CPU (85 °C) or graphics card (83 °C) stays hot for a few readings in a row, a red exclamation mark appears on the clock icon. The window heading shows **Running hot**, then **Cooling down** while it falls, and clears once both are 75 °C or below. While the CPU stays that hot, the fans and pump also run on a harder curve than the daytime one, until it drops below 75 °C. A hot graphics card only gets the alert: its heat never passes through the loop the fans cool. Nothing pops up by default; the **Pop up a warning when the PC runs hot** switch in the window turns on a balloon tip that names the chip. These warnings keep working when the cooler can't be reached.
 
 ## Lights
 

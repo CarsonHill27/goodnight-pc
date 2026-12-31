@@ -13,7 +13,8 @@ INSTALL
    who gave you this.
 3. Answer the question about the helper. You can say no and add it later.
 
-It needs 64-bit Windows 10 or 11 on an Intel or AMD PC.
+It needs 64-bit Windows 10 or 11 on an Intel or AMD PC. To update, do the same
+with the newer zip. Your settings are kept.
 
 
 WHAT IT DOES AT NIGHT
@@ -33,11 +34,13 @@ WHAT IT DOES AT NIGHT
 - A switch in the window, off until you turn it on, closes Wallpaper
   Engine, Discord and Steam at Goodnight and opens them again in the
   morning. Games are never closed. Steam is asked to close and gets 15
-  seconds before it is forced.
+  seconds before it is forced. An app that won't open again is named in
+  the window and tried again the next time you press Good morning.
 
-If the fans or Ctrl+Alt+M fail, the screens stay on. The PC does not sleep,
-lock or sign out. You can run Goodnight or Good morning from the window, the
-icon beside the clock, the taskbar right-click menu, or Ctrl+Alt+M at night.
+If the fans or Ctrl+Alt+M fail, the screens stay on and the button changes to
+Good morning, so you can undo the rest. The PC does not sleep, lock or sign out.
+You can run Goodnight or Good morning from the window, the icon beside the
+clock, the taskbar right-click menu, or Ctrl+Alt+M at night.
 
 
 WHAT YOU SEE
@@ -50,7 +53,8 @@ WHAT YOU SEE
   built-in Windows calls. No extra software and no admin rights. A reading
   that is not available shows a dash.
 - A dark mode switch follows Windows until you pick one yourself. Follow
-  Windows beside it goes back to that. At night the window is always pure black, which suits OLED screens.
+  Windows beside it goes back to that. At night the window is always pure
+  black, which suits OLED screens.
 - If the CPU or the graphics card stays hot for a few readings, a red
   exclamation mark appears on the icon beside the clock. The window
   heading says Running hot, then Cooling down, and clears once both
