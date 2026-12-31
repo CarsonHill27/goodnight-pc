@@ -93,6 +93,31 @@ public class HealthTests
         Assert.NotNull(h.Check(53, 2400, 1300, 100));
         Assert.Null(h.Check(50, 2400, 1300, 100));
     }
+
+    [Fact]
+    public void Chips_have_to_really_run_hot_for_a_while()
+    {
+        var h = new Health();
+        for (var i = 1; i < Health.Patience; i++) Assert.Null(h.CheckHeat(90, 90));
+        Assert.Equal("CPU 90°", h.CheckHeat(90, 80)); // the graphics card is fine, so only the CPU is named
+        Assert.Equal("CPU 90°, graphics 90°", h.CheckHeat(90, 90));
+        Assert.Equal("CPU 90°, graphics 90°", h.CheckHeat(90, 90)); // stays named until both cool
+        Assert.Null(h.CheckHeat(70, 70));
+    }
+
+    [Fact]
+    public void One_hot_chip_alone_alerts_and_cooling_down_is_said()
+    {
+        var h = new Health();
+        for (var i = 1; i < Health.Patience; i++) Assert.Null(h.CheckHeat(null, 86));
+        Assert.Equal("graphics 86°", h.CheckHeat(null, 86));
+        Assert.Equal("Cooling down", h.CheckHeat(null, 80)); // warm but not hot: no number to name
+        Assert.Null(h.CheckHeat(null, 70));                  // cooled past the line
+
+        var c = new Health();
+        for (var i = 1; i < Health.Patience; i++) Assert.Null(c.CheckHeat(88, 60));
+        Assert.Equal("CPU 88°", c.CheckHeat(88, 60));
+    }
 }
 
 public class LightMessageTests
@@ -152,5 +177,12 @@ public class ClockIconTests
         Assert.Equal("Goodnight PC\nCPU 64\u00B0, Graphics 58\u00B0\nCoolant 41\u00B0, fans 62%", ClockIcon.Summary(fine, false));
         Assert.StartsWith("The pump", ClockIcon.Summary(fine with { Alert = "The pump has almost stopped." }, false));
         Assert.True(ClockIcon.Summary(fine with { Problem = new string('x', 400) }, true).Length <= 127);
+    }
+
+    [Fact]
+    public void Running_hot_is_said_in_the_hover_text()
+    {
+        var hot = new Reading(true, 41.2, 1307, 62, 2400, 58, null, 91) with { Heat = "CPU 91°" };
+        Assert.Equal("Goodnight PC\nRunning hot\nCPU 91°, Graphics 58°\nCoolant 41°, fans 62%", ClockIcon.Summary(hot, false));
     }
 }

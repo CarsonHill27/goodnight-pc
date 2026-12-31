@@ -13,7 +13,7 @@ public sealed class ClockIcon : IDisposable
 {
     private readonly Forms.NotifyIcon _icon = new();
     private string _drawn = "";
-    private string? _alert;
+    private string? _alert, _heat;
     private nint _handle;
 
     public ClockIcon(Action click, Forms.ContextMenuStrip menu)
@@ -22,17 +22,19 @@ public sealed class ClockIcon : IDisposable
         _icon.MouseClick += (_, e) => { if (e.Button == Forms.MouseButtons.Left) click(); };
     }
 
-    public void Update(Reading now, bool night)
+    public void Update(Reading now, bool night, bool heatPopups)
     {
         var problem = now.Alert ?? now.Problem;
         var size = Forms.SystemInformation.SmallIconSize.Width;
-        var key = $"{night} {problem != null} {size}";
-        if (key != _drawn) { _drawn = key; SetImage(Draw(night, problem != null, size)); }
+        var key = $"{night} {problem != null} {now.Heat != null} {size}";
+        if (key != _drawn) { _drawn = key; SetImage(Draw(night, problem != null, now.Heat != null, size)); }
         var text = Summary(now, night);
         if (_icon.Text != text) _icon.Text = text;
         _icon.Visible = true;
         if (now.Alert != null && _alert == null) _icon.ShowBalloonTip(30000, "Check the cooler", now.Alert, Forms.ToolTipIcon.Warning);
         _alert = now.Alert;
+        if (now.Heat != null && now.Alert == null && _heat == null && heatPopups) _icon.ShowBalloonTip(30000, "Running hot", now.Heat, Forms.ToolTipIcon.Warning);
+        _heat = now.Heat;
     }
 
     /// <summary>Windows allows 127 characters.</summary>
@@ -42,6 +44,7 @@ public sealed class ClockIcon : IDisposable
         if (text == null)
         {
             text = night ? "Goodnight PC: night settings on" : "Goodnight PC";
+            if (now.Heat != null) text += "\nRunning hot";
             if (now.Cpu is { } cpu) text += $"\nCPU {cpu:0}\u00B0";
             text += $"{(now.Cpu == null ? "\n" : ", ")}Graphics {(now.Gpu is { } g ? g + "\u00B0" : "\u2013")}";
             if (now.HasCooler) text += $"\nCoolant {now.Coolant:0}\u00B0, fans {now.FanDuty}%";
@@ -63,7 +66,7 @@ public sealed class ClockIcon : IDisposable
         return false;
     }
 
-    public static BitmapSource Draw(bool night, bool problem, int size)
+    public static BitmapSource Draw(bool night, bool problem, bool heat, int size)
     {
         var visual = new DrawingVisual();
         using (var dc = visual.RenderOpen())
@@ -87,6 +90,12 @@ public sealed class ClockIcon : IDisposable
                 }
             }
             if (problem) dc.DrawEllipse(new SolidColorBrush(Look.C("#FF4D4D")), null, new Point(12.2, 12.2), 3.6, 3.6);
+            else if (heat) // an exclamation for running hot, where a cooler problem gets its dot
+            {
+                var mark = new SolidColorBrush(Look.C("#FF4D4D"));
+                dc.DrawLine(new Pen(mark, 2.2) { StartLineCap = PenLineCap.Round, EndLineCap = PenLineCap.Round }, new Point(12.2, 9.2), new Point(12.2, 11.8));
+                dc.DrawEllipse(mark, null, new Point(12.2, 14.2), 1.4, 1.4);
+            }
         }
         var picture = new RenderTargetBitmap(size, size, 96, 96, PixelFormats.Pbgra32);
         picture.Render(visual);

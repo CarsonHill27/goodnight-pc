@@ -49,6 +49,9 @@ public class PreviewTests
                 var alert = new Host { Now = Calm with { Coolant = 41, FanDuty = 100, PumpRpm = 200, Gpu = 51, Cpu = 88, Alert = "The pump has almost stopped. Save your work and shut the PC down.", Usage = new(82, 35, 61, 28, 19.5, 32.0, 3.4, 12.0) } };
                 alert.Settings.DarkMode = false;
                 Draw("alert", alert);
+                var heat = new Host { Now = Calm with { Cpu = 91, Heat = "CPU 91°", Usage = new(88, 74, 61, 92, 19.5, 32.0, 11.2, 12.0, [new VramUser("Chrome", 6.4), new VramUser("Game", 3.1)]) } };
+                heat.Settings.DarkMode = false;
+                Draw("heat", heat);
                 DrawPanel("panel-day", day);
                 DrawPanel("panel-dark", dark);
                 DrawPanel("panel-night", night);
@@ -56,18 +59,19 @@ public class PreviewTests
                 Assert.Equal(320 * 320 * 4, PumpPicture.ToBytes(PumpPicture.Draw(null, null, null, 3)).Length);
                 foreach (var size in new[] { 16, 24, 64 })
                 {
-                    Save($"icon-day-{size}", ClockIcon.Draw(false, false, size));
-                    Save($"icon-night-{size}", ClockIcon.Draw(true, false, size));
-                    Save($"icon-alert-{size}", ClockIcon.Draw(false, true, size));
+                    Save($"icon-day-{size}", ClockIcon.Draw(false, false, false, size));
+                    Save($"icon-night-{size}", ClockIcon.Draw(true, false, false, size));
+                    Save($"icon-heat-{size}", ClockIcon.Draw(false, false, true, size));
+                    Save($"icon-alert-{size}", ClockIcon.Draw(false, true, false, size));
                 }
                 var plain = new Reading(false, null, 0, 0, 0, 52, null, 61, HasCooler: false) with { Usage = new(37, 84, 58, 76, 18.6, 32.0, 9.1, 12.0) };
                 var others = new OtherState(true, true, "6 found", "Keyboard");
                 var noCooler = new Host { Now = plain, HasCam = false, Other = others };
                 noCooler.Settings.DarkMode = true;
-                Draw("no-cooler", noCooler, 846);
+                Draw("no-cooler", noCooler, 918);
                 var nothing = new Host { Now = plain with { Gpu = null, Cpu = null, Usage = SystemUsage.Empty }, HasCam = false, CanLimit = false };
                 nothing.Settings.DarkMode = false;
-                Draw("nothing-known", nothing, 846);
+                Draw("nothing-known", nothing, 918);
                 DrawPanel("panel-no-cooler", noCooler);
                 var cam = new Host { Now = Reading.Starting with { Gpu = 57, Problem = "NZXT CAM is open and has the cooler", Usage = new(12, 5, 34, 8, 10.9, 32.0, 1.0, 12.0) }, StartsWithWindows = false };
                 cam.Settings.DarkMode = false;
@@ -81,7 +85,7 @@ public class PreviewTests
         Assert.Null(failure);
     }
 
-    private static void Draw(string name, Host host, double height = 882)
+    private static void Draw(string name, Host host, double height = 954)
     {
         var window = new MainWindow(host);
         Assert.Equal(height, window.Height);

@@ -1,7 +1,7 @@
 <Window x:Class="Goodnight.MainWindow"
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-        Title="Goodnight PC" Width="440" Height="882" ResizeMode="CanMinimize" WindowStyle="None"
+        Title="Goodnight PC" Width="440" Height="918" ResizeMode="CanMinimize" WindowStyle="None"
         Icon="app.ico" FontFamily="Bahnschrift, Segoe UI" FontSize="14" UseLayoutRounding="True"
         Background="{DynamicResource Ground}" Foreground="{DynamicResource Ink}" TextOptions.TextFormattingMode="Ideal">
   <WindowChrome.WindowChrome>
@@ -87,6 +87,8 @@
         <Grid x:Name="PumpRow" Height="36"><TextBlock Text="Pump screen" VerticalAlignment="Center"/>
           <Button x:Name="TurnButton" Style="{StaticResource Quiet}" Content="Turn" Click="TurnScreen" HorizontalAlignment="Right" VerticalAlignment="Center" Margin="0,0,58,0" ToolTip="Turn the picture a quarter"/><CheckBox x:Name="ScreenSwitch" Style="{StaticResource Switch}" Click="ToggleScreen" AutomationProperties.Name="Pump screen"/></Grid>
         <Grid Height="36"><TextBlock Text="Hold back CPU and graphics at night" VerticalAlignment="Center"/><CheckBox x:Name="LimitSwitch" Style="{StaticResource Switch}" Click="ToggleLimits" AutomationProperties.Name="Hold back CPU and graphics at night"/></Grid>
+        <Grid Height="36"><TextBlock Text="Close Discord, Steam, Wallpaper Engine at night" VerticalAlignment="Center"/><CheckBox x:Name="AppSwitch" Style="{StaticResource Switch}" Click="ToggleApps" AutomationProperties.Name="Close Discord, Steam and Wallpaper Engine at night" ToolTip="They close at Goodnight and open again at Good morning. Nothing is closed unless this is on."/></Grid>
+        <Grid Height="36"><TextBlock Text="Pop up a warning when the PC runs hot" VerticalAlignment="Center"/><CheckBox x:Name="HeatSwitch" Style="{StaticResource Switch}" Click="ToggleHeat" AutomationProperties.Name="Pop up a warning when the PC runs hot" ToolTip="Only the pop-up is controlled. The clock icon still shows a red ! and the fans still run harder."/></Grid>
         <Grid Height="36"><TextBlock Text="Dark mode" VerticalAlignment="Center"/><CheckBox x:Name="DarkSwitch" Style="{StaticResource Switch}" Click="ToggleDark" AutomationProperties.Name="Dark mode" ToolTip="Used during the day. Night mode is always OLED black."/></Grid>
         <Grid Height="36"><TextBlock x:Name="StartText" VerticalAlignment="Center"/><CheckBox x:Name="StartSwitch" Style="{StaticResource Switch}" Click="ToggleStart" AutomationProperties.Name="Start with Windows"/></Grid>
       </StackPanel>

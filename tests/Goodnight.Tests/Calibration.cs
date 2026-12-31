@@ -51,8 +51,8 @@ public class Calibration
     /// <summary>The same rule the app uses at night.</summary>
     private void Follow(double coolant)
     {
-        if (_pump != -1) { _cooler.Send(Messages.PumpCurve(Curves.Pump(true))); _pump = -1; }
-        _fans.Send(Messages.FanDuty(_fan = Curves.Step(_fan, coolant, true)));
+        if (_pump != -1) { _cooler.Send(Messages.PumpCurve(Curves.Pump(CurveMode.Night))); _pump = -1; }
+        _fans.Send(Messages.FanDuty(_fan = Curves.Step(_fan, coolant, CurveMode.Night)));
     }
 
     private void Set(int fan, int pump)

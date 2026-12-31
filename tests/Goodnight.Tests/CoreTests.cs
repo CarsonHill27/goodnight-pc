@@ -6,72 +6,88 @@ public class CurveTests
 {
     [Theory]
     [InlineData(25, 20)] [InlineData(34, 20)] [InlineData(38, 35)] [InlineData(42, 55)] [InlineData(49, 100)] [InlineData(65, 100)]
-    public void Night(double t, int duty) => Assert.Equal(duty, Curves.Fan(t, true));
+    public void Night(double t, int duty) => Assert.Equal(duty, Curves.Fan(t, CurveMode.Night));
 
     [Theory]
     [InlineData(25, 50)] [InlineData(35, 60)] [InlineData(40, 75)] [InlineData(44, 90)] [InlineData(48, 100)] [InlineData(60, 100)]
-    public void Day(double t, int duty) => Assert.Equal(duty, Curves.Fan(t, false));
+    public void Day(double t, int duty) => Assert.Equal(duty, Curves.Fan(t, CurveMode.Day));
+
+    [Theory]
+    [InlineData(25, 70)] [InlineData(34, 85)] [InlineData(38, 95)] [InlineData(42, 100)] [InlineData(60, 100)]
+    public void Hot(double t, int duty) => Assert.Equal(duty, Curves.Fan(t, CurveMode.Hot));
 
     [Fact]
     public void Night_is_never_louder_than_day()
     {
-        for (var t = 20.0; t < 60; t += 0.5) Assert.True(Curves.Fan(t, true) <= Curves.Fan(t, false), $"{t}");
-        Assert.All(Curves.Pump(true).Zip(Curves.Pump(false)), p => Assert.True(p.First <= p.Second));
+        for (var t = 20.0; t < 60; t += 0.5) Assert.True(Curves.Fan(t, CurveMode.Night) <= Curves.Fan(t, CurveMode.Day), $"{t}");
+        Assert.All(Curves.Pump(CurveMode.Night).Zip(Curves.Pump(CurveMode.Day)), p => Assert.True(p.First <= p.Second));
+    }
+
+    [Fact]
+    public void Hot_is_never_quieter_than_day()
+    {
+        for (var t = 20.0; t < 48; t += 0.5) Assert.True(Curves.Fan(t, CurveMode.Hot) >= Curves.Fan(t, CurveMode.Day), $"{t}");
+        Assert.True(Curves.Fan(38, CurveMode.Hot) > Curves.Fan(38, CurveMode.Day));
+        Assert.All(Curves.Pump(CurveMode.Hot).Zip(Curves.Pump(CurveMode.Day)), p => Assert.True(p.First >= p.Second));
     }
 
     [Fact]
     public void Fans_creep_up_at_night_and_glide_down()
     {
-        Assert.Equal(22, Curves.Step(20, 38, true));
-        Assert.Equal(60, Curves.Step(50, 35, false)); // by day it just speeds up
-        Assert.Equal(69, Curves.Step(70, 30, false));
-        Assert.Equal(20, Curves.Step(0, 30, true));   // Goodnight goes straight there
-        Assert.Equal(100, Curves.Step(20, null, true));
-        Assert.Equal(100, Curves.Step(20, 50, true));
+        Assert.Equal(22, Curves.Step(20, 38, CurveMode.Night));
+        Assert.Equal(60, Curves.Step(50, 35, CurveMode.Day)); // by day it just speeds up
+        Assert.Equal(69, Curves.Step(70, 30, CurveMode.Day));
+        Assert.Equal(95, Curves.Step(50, 38, CurveMode.Hot)); // a hot CPU jumps straight up too
+        Assert.Equal(20, Curves.Step(0, 30, CurveMode.Night));   // Goodnight goes straight there
+        Assert.Equal(100, Curves.Step(20, null, CurveMode.Night));
+        Assert.Equal(100, Curves.Step(20, 50, CurveMode.Night));
         var duty = 70;
-        for (var i = 0; i < 60; i++) duty = Curves.Step(duty, 30, true);
+        for (var i = 0; i < 60; i++) duty = Curves.Step(duty, 30, CurveMode.Night);
         Assert.Equal(20, duty);
     }
 
     [Fact]
     public void Wobbling_by_half_a_degree_changes_nothing()
     {
-        var duty = Curves.Fan(38, true);
-        for (var i = 0; i < 20; i++) Assert.Equal(duty, duty = Curves.Step(duty, i % 2 == 0 ? 37.5 : 38, true));
+        var duty = Curves.Fan(38, CurveMode.Night);
+        for (var i = 0; i < 20; i++) Assert.Equal(duty, duty = Curves.Step(duty, i % 2 == 0 ? 37.5 : 38, CurveMode.Night));
     }
 
     [Theory]
     [InlineData(null)] [InlineData(double.NaN)] [InlineData(0.0)] [InlineData(-4.0)] [InlineData(255.5)]
     public void Bad_reading_means_full_speed(double? t)
     {
-        Assert.Equal(100, Curves.Fan(t, true));
-        Assert.Equal(100, Curves.Fan(t, false));
+        Assert.Equal(100, Curves.Fan(t, CurveMode.Night));
+        Assert.Equal(100, Curves.Fan(t, CurveMode.Day));
+        Assert.Equal(100, Curves.Fan(t, CurveMode.Hot));
     }
 
     [Fact]
     public void Never_slows_as_it_warms()
     {
-        foreach (var night in new[] { true, false })
+        var all = new[] { CurveMode.Night, CurveMode.Day, CurveMode.Hot };
+        foreach (var mode in all)
         {
-            var duties = Enumerable.Range(2, 190).Select(t => Curves.Fan(t / 2.0, night)).ToList();
+            var duties = Enumerable.Range(2, 190).Select(t => Curves.Fan(t / 2.0, mode)).ToList();
             Assert.Equal(duties.Order(), duties);
             Assert.True(duties[0] >= Curves.NightFloor);
         }
-        foreach (var night in new[] { true, false })
+        foreach (var mode in all)
         {
-            var pump = Curves.Pump(night);
+            var pump = Curves.Pump(mode);
             Assert.Equal(40, pump.Length);
             Assert.True(pump[0] >= 45);
             Assert.Equal(100, pump[46 - 20]);
             Assert.Equal(100, pump[^1]);
             Assert.Equal(pump.Order(), pump);
-            var fan = Curves.KrakenFan(night);
+            var fan = Curves.KrakenFan(mode);
             Assert.Equal(40, fan.Length);
-            Assert.True(fan[0] >= (night ? Curves.KrakenNightFloor : Curves.NightFloor));
+            Assert.True(fan[0] >= (mode == CurveMode.Night ? Curves.KrakenNightFloor : Curves.NightFloor));
             Assert.Equal(100, fan[^1]);
             Assert.Equal(fan.Order(), fan);
         }
-        Assert.All(Curves.KrakenFan(true).Zip(Curves.KrakenFan(false)), p => Assert.True(p.First <= p.Second));
+        Assert.All(Curves.KrakenFan(CurveMode.Night).Zip(Curves.KrakenFan(CurveMode.Day)), p => Assert.True(p.First <= p.Second));
+        Assert.All(Curves.KrakenFan(CurveMode.Hot).Zip(Curves.KrakenFan(CurveMode.Day)), p => Assert.True(p.First >= p.Second));
     }
 }
 
@@ -87,12 +103,12 @@ public class MessageTests
     [Fact]
     public void Pump_curve_and_screen()
     {
-        var curve = Messages.PumpCurve(Curves.Pump(false));
+        var curve = Messages.PumpCurve(Curves.Pump(CurveMode.Day));
         Assert.Equal(new byte[] { 0x72, 0x01, 0, 0, 70 }, curve[..5]);
         Assert.Equal(100, curve[43]);
         Assert.Equal(0, curve[44]);
         Assert.Equal(new byte[] { 0x30, 0x02, 0x01, 0, 0, 0, 1, 3 }, Messages.ScreenBrightness(-5, 3)[..8]);
-        var fanCurve = Messages.KrakenFanCurve(Curves.KrakenFan(true));
+        var fanCurve = Messages.KrakenFanCurve(Curves.KrakenFan(CurveMode.Night));
         Assert.Equal(new byte[] { 0x72, 0x02, 0, 0, Curves.KrakenNightFloor }, fanCurve[..5]);
         Assert.Equal(100, fanCurve[43]);
         Assert.Equal(0, fanCurve[44]);
@@ -148,6 +164,7 @@ public class NightTests
         public string Fans(bool night) => Do("fans " + night);
         public string Shortcut(bool on) => Do("shortcut " + on);
         public string Monitors(bool on) => Do("monitors " + on);
+        public string NightApps(bool on) => Do("apps " + on);
         public IReadOnlyList<string> OpenGames() => ["Wow"];
     }
 
@@ -160,6 +177,7 @@ public class NightTests
         var shown = "";
         Night.Begin(w, t => { shown = t; return true; }, Quiet);
         Assert.Equal("cam", w.Log[0]);
+        Assert.Equal("apps False", w.Log[1]);
         Assert.Equal("monitors False", w.Log[^1]);
         Assert.Contains("All good", shown);
         Assert.Contains("Wow", shown);
@@ -198,7 +216,7 @@ public class NightTests
     {
         var w = new World("monitors True");
         var r = Night.End(w);
-        Assert.Equal(["monitors True", "sound True", "fans False", "screen True", "lights True", "board True", "ram True", "graphics True", "mouse True", "keyboard True", "others True", "limits False", "shortcut False"], w.Log);
+        Assert.Equal(["monitors True", "apps True", "sound True", "fans False", "screen True", "lights True", "board True", "ram True", "graphics True", "mouse True", "keyboard True", "others True", "limits False", "shortcut False"], w.Log);
         Assert.Single(r, x => !x.Ok);
     }
 }
@@ -211,11 +229,19 @@ public class SettingsTests
         var path = Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N"), "settings.json");
         var s = Settings.Load(path);
         Assert.False(s.Night);
-        (s.Night, s.FanLight) = (true, "#FF0000");
+        Assert.False(s.CloseAppsAtNight); // the night apps stay open until someone switches it on
+        Assert.False(s.HeatPopups); // nothing pops up about heat until someone switches it on
+        Assert.Empty(s.NightAppsSaved);
+        (s.Night, s.FanLight, s.CloseAppsAtNight, s.HeatPopups) = (true, "#FF0000", true, true);
         s.Save();
-        Assert.True(Settings.Load(path).Night);
+        var back = Settings.Load(path);
+        Assert.True(back.Night);
+        Assert.True(back.CloseAppsAtNight);
+        Assert.True(back.HeatPopups);
         File.WriteAllText(path, "{broken");
         Assert.Equal(Light.Rainbow, Settings.Load(path).FanLight);
+        Assert.False(Settings.Load(path).CloseAppsAtNight); // a damaged file falls back to the safe default
+        Assert.False(Settings.Load(path).HeatPopups);
         File.WriteAllText(path, "{\"ScreenBrightness\": 900}");
         Assert.Equal(100, Settings.Load(path).ScreenBrightness);
         Directory.Delete(Path.GetDirectoryName(path)!, true);
@@ -242,6 +268,18 @@ public class SettingsTests
 
 public class AppsTests
 {
+    [Theory]
+    [InlineData("wallpaper64", @"C:\Program Files (x86)\Steam\steamapps\common\wallpaper_engine\wallpaper64.exe", "Wallpaper Engine")]
+    [InlineData("Wallpaper32", null, "Wallpaper Engine")]
+    [InlineData("helper", @"D:\Games\wallpaper_engine\helper.exe", "Wallpaper Engine")] // counted by folder even when the name differs
+    [InlineData("Discord", null, "Discord")]
+    [InlineData("steam", @"C:\Program Files (x86)\Steam\steam.exe", "Steam")]
+    [InlineData("steamwebhelper", @"C:\Program Files (x86)\Steam\steamwebhelper.exe", null)]
+    [InlineData("chrome", @"C:\Program Files\Google\Chrome\Application\chrome.exe", null)]
+    [InlineData("Wow", @"C:\Program Files (x86)\World of Warcraft\_forever_\Wow.exe", null)]
+    public void Night_apps_are_recognised(string process, string? path, string? wanted) =>
+        Assert.Equal(wanted, Apps.NightAppName(process, path));
+
     [Fact]
     public void Finds_games_but_not_tools_or_helpers() => Assert.Equal(["Wow", "portal2"], Apps.GamesIn(
     [

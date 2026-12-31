@@ -30,6 +30,9 @@ WHAT IT DOES AT NIGHT
 - Quiets the fans, only with an NZXT Kraken Z cooler AND the NZXT RGB & Fan
   Controller. On any other PC it never touches your fans.
 - Lists any open games as a reminder without closing them.
+- A switch in the window, off until you turn it on, closes Wallpaper
+  Engine, Discord and Steam at Goodnight and opens them again in the
+  morning. Games are never closed.
 
 If the fans or Ctrl+Alt+M fail, the screens stay on. The PC does not sleep,
 lock or sign out. You can run Goodnight or Good morning from the window, the
@@ -41,12 +44,20 @@ WHAT YOU SEE
 - The window and the taskbar popup show live CPU, GPU, RAM and VRAM use in
   percent, with thin bars that turn amber at 80% and red at 95%. Handy when
   a local AI model or other heavy work is running. Hover over the RAM or VRAM
-  numbers to see used and total GB.
+  numbers to see used and total GB. When video memory is 80% full or more,
+  the hover also names the three programs filling it up.
 - GPU and VRAM use comes from NVIDIA's own driver library; CPU and RAM use
   built-in Windows calls. No extra software and no admin rights. A reading
   that is not available shows a dash.
 - A dark mode switch follows Windows until you pick one yourself. At night the
   window is always pure black, which suits OLED screens.
+- If the CPU or the graphics card stays hot for a few readings, a red
+  exclamation mark appears on the icon beside the clock. The window
+  heading says Running hot, then Cooling down, and clears once both
+  cool off. While the CPU stays that hot, the fans and pump also run
+  on a harder curve than the daytime one, until it cools off. A hot
+  graphics card only gets the alert. Nothing pops up unless you turn
+  on the Pop up a warning when the PC runs hot switch in the window.
 
 
 LIGHTS

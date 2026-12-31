@@ -10,6 +10,10 @@ public sealed class World(Engine engine, HelperLink helper, Settings settings, S
 {
     /// <summary>Only when this app takes its place. On a PC with other NZXT parts, CAM is what cools it.</summary>
     public string CloseCam() => engine.HasCooler ? Apps.CloseCam() : "Left alone";
+    /// <summary>The closing follows the switch. The morning opens whatever the night closed, even if the switch was turned off since.</summary>
+    public string NightApps(bool on) => !on
+        ? settings.CloseAppsAtNight ? Apps.CloseNightApps(settings) : "Left alone"
+        : Apps.RelaunchNightApps(settings);
     public string Sound(bool on) => on ? sound.Morning() : sound.Night();
 
     public string Fans(bool night)

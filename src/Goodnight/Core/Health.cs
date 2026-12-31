@@ -5,9 +5,11 @@ public sealed class Health
 {
     public const int Patience = 4, SlowestPump = 800, SlowestFan = 200;
     public const double TooHot = 55, CooledDown = 51;
+    public const int TooHotCpu = 85, TooHotGpu = 83;
+    public const double CooledDownChips = 75;
 
-    private int _pump, _fan, _cpu;
-    private bool _hot, _cpuHot;
+    private int _pump, _fan, _cpu, _chipCpu, _chipGpu;
+    private bool _hot, _cpuHot, _chipsHot;
 
     /// <summary>With the overnight limits on the CPU stays near 70. Much hotter means they aren't working, so quiet has to wait.</summary>
     public bool TooHotForQuiet(double? cpu)
@@ -28,5 +30,20 @@ public sealed class Health
             : _hot ? $"The coolant is very hot ({coolant:0}\u00B0). Fans and pump are at full speed."
             : _fan >= Patience ? "The case fans have stopped. Check that nothing is blocking them."
             : null;
+    }
+
+    /// <param name="gpuTemp">Null when there is no graphics card to read.</param>
+    /// <returns>What is hot once it has stayed hot for a few readings, then "Cooling down" until it cools, then null.</returns>
+    public string? CheckHeat(double? cpu, int? gpu)
+    {
+        _chipCpu = cpu is { } c && c >= TooHotCpu ? _chipCpu + 1 : 0;
+        _chipGpu = gpu is { } g && g >= TooHotGpu ? _chipGpu + 1 : 0;
+        if (_chipCpu >= Patience || _chipGpu >= Patience) _chipsHot = true;
+        else if (_chipsHot && (cpu == null || cpu <= CooledDownChips) && (gpu == null || gpu <= CooledDownChips)) _chipsHot = false;
+        if (!_chipsHot) return null;
+        var parts = new List<string>();
+        if (cpu is { } t && t >= TooHotCpu) parts.Add($"CPU {t:0}\u00B0");
+        if (gpu is { } gt && gt >= TooHotGpu) parts.Add($"graphics {gt:0}\u00B0");
+        return parts.Count > 0 ? string.Join(", ", parts) : "Cooling down";
     }
 }

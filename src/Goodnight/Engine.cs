@@ -5,7 +5,7 @@ using Goodnight.Hardware;
 
 namespace Goodnight;
 
-public sealed record Reading(bool Connected, double? Coolant, int FanRpm, int FanDuty, int PumpRpm, int? Gpu, string? Problem, double? Cpu = null, string? Alert = null, bool HasCooler = true, SystemUsage? Usage = null)
+public sealed record Reading(bool Connected, double? Coolant, int FanRpm, int FanDuty, int PumpRpm, int? Gpu, string? Problem, double? Cpu = null, string? Alert = null, bool HasCooler = true, SystemUsage? Usage = null, string? Heat = null)
 {
     public static readonly Reading Starting = new(false, null, 0, 0, 0, null, "Connecting to the cooler");
 }
@@ -71,14 +71,15 @@ public sealed class Engine : IDisposable
                 {
                     Screens.KeepAwake(_settings.Night);
                     var (gpu, usage) = _monitor.Read();
-                    _now = new(false, null, 0, 0, 0, gpu, null, _cpu(), HasCooler: false, Usage: usage);
+                    var cpu = _cpu();
+                    _now = new(false, null, 0, 0, 0, gpu, null, cpu, HasCooler: false, Usage: usage, Heat: _health.CheckHeat(cpu, gpu));
                 }
             }
             catch (Exception e)
             {
                 Disconnect();
                 var (gpu, usage) = _monitor.Read();
-                _now = _now with { Connected = false, Coolant = null, Gpu = gpu, Cpu = _cpu(), Alert = null, Problem = e.Message, HasCooler = true, Usage = usage };
+                _now = _now with { Connected = false, Coolant = null, Gpu = gpu, Cpu = _cpu(), Alert = null, Heat = null, Problem = e.Message, HasCooler = true, Usage = usage };
             }
             var state = _now.Alert?.Split('(')[0] ?? _now.Problem ?? (_now.HasCooler ? "in control" : "no NZXT cooler, so the PC runs its own fans"); // the temperature in an alert keeps changing
             if (state != _lastState) Log.Write((_lastState = state) + (_now.HasCooler ? $": coolant {_now.Coolant:0.0} C, fans {_now.FanDuty}%, pump {_now.PumpRpm} rpm" : ""));
@@ -88,7 +89,7 @@ public sealed class Engine : IDisposable
                 if (_jobs.TryTake(out var job, (int)left)) { job(); until = Math.Min(until, Environment.TickCount64 + 150); }
         }
         try { if (_fans != null) SetFans(Curves.HandOver); } catch (Exception e) { Log.Write("hand-over failed: " + e.Message); }
-        try { _kraken?.Send(Messages.KrakenFanCurve(Curves.KrakenFan(false))); } catch (Exception e) { Log.Write("cooler fan hand-over failed: " + e.Message); }
+        try { _kraken?.Send(Messages.KrakenFanCurve(Curves.KrakenFan(CurveMode.Day))); } catch (Exception e) { Log.Write("cooler fan hand-over failed: " + e.Message); }
         try { _kraken?.Send(Messages.ScreenShowsCoolant); } catch (Exception) { /* closing anyway */ }
         Disconnect();
     }
@@ -144,23 +145,25 @@ public sealed class Engine : IDisposable
         int? fan = fanReport is { } f ? Messages.ReadFan(f).Rpm : null;
         _fanMisses = fan == null ? _fanMisses + 1 : 0;
         var alert = _health.Check(coolant, pump, fan, _duty);
-        var quiet = !_health.TooHotForQuiet(_cpu()) && _settings.Night;
-        var curve = alert != null ? Messages.PumpFlatOut : Messages.PumpCurve(Curves.Pump(quiet));
+        var cpu = _cpu();
+        var mode = _health.TooHotForQuiet(cpu) ? CurveMode.Hot : _settings.Night ? CurveMode.Night : CurveMode.Day;
+        var curve = alert != null ? Messages.PumpFlatOut : Messages.PumpCurve(Curves.Pump(mode));
         if (_pumpCurve == null || !curve.SequenceEqual(_pumpCurve)) _kraken.Send(_pumpCurve = curve);
-        var fanCurve = alert != null ? Messages.KrakenFanFlatOut : Messages.KrakenFanCurve(Curves.KrakenFan(quiet));
+        var fanCurve = alert != null ? Messages.KrakenFanFlatOut : Messages.KrakenFanCurve(Curves.KrakenFan(mode));
         if (_krakenFanCurve == null || !fanCurve.SequenceEqual(_krakenFanCurve))
         {
             _kraken.Send(_krakenFanCurve = fanCurve);
             var duties = fanReport is { } fr ? Messages.ReadFanDuties(fr) : (Fan1: 0, Fan2: 0, Fan3: 0);
-            Log.Write($"cooler fan curve: {(alert != null ? "full speed" : quiet ? "quiet" : "day")} (cooler fan {_krakenFanRpm} rpm/{_krakenFanDuty}%, controller duties {duties.Fan1}/{duties.Fan2}/{duties.Fan3}%)");
+            var which = alert != null ? "full speed" : mode switch { CurveMode.Night => "quiet", CurveMode.Hot => "hot", _ => "day" };
+            Log.Write($"cooler fan curve: {which} (cooler fan {_krakenFanRpm} rpm/{_krakenFanDuty}%, controller duties {duties.Fan1}/{duties.Fan2}/{duties.Fan3}%)");
         }
-        SetFans(alert != null ? 100 : Curves.Step(_duty, coolant, quiet));
+        SetFans(alert != null ? 100 : Curves.Step(_duty, coolant, mode));
         if (_misses >= MissesBeforeReconnect) throw new IOException("the cooler stopped answering");
         if (_fanMisses >= MissesBeforeReconnect) throw new IOException("the fan controller stopped answering");
 
         var (gpu, usage) = _monitor.Read();
         _now = new(true, coolant, fan ?? _now.FanRpm, _duty, pump ?? _now.PumpRpm, gpu,
-            coolant == null ? "Can't read the coolant, so the fans are at full speed" : null, _cpu(), alert, Usage: usage);
+            coolant == null ? "Can't read the coolant, so the fans are at full speed" : null, cpu, alert, Usage: usage, Heat: _health.CheckHeat(cpu, gpu));
         KeepScore();
         ShowPicture();
     }

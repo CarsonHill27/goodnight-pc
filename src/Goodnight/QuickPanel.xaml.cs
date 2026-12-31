@@ -66,10 +66,11 @@ public partial class QuickPanel : Window
         VramBar.Value = u?.VramLoad ?? 0;
         VramBar.Foreground = Look.BarBrush(Resources, u?.VramLoad);
         RamColumn.ToolTip = Usage.FormatMemoryTooltip("Memory", u?.RamUsedGb, u?.RamTotalGb);
-        VramColumn.ToolTip = Usage.FormatMemoryTooltip("Video memory", u?.VramUsedGb, u?.VramTotalGb);
+        VramColumn.ToolTip = Usage.FormatVramTooltip(u);
         var problem = now.Alert ?? now.Problem;
-        Heading.Text = problem != null ? "Check the cooler" : night ? "Night settings on" : "All good";
-        Note.Text = problem == null ? dial.Label.Length > 0 ? dial.Label + " temperature" : "" : problem.Length > 46 ? "Open the app for details." : problem;
+        Heading.Text = problem != null ? "Check the cooler" : now.Heat != null ? "Running hot" : night ? "Night settings on" : "All good";
+        Note.Text = problem != null ? problem.Length > 46 ? "Open the app for details." : problem
+            : now.Heat ?? (dial.Label.Length > 0 ? dial.Label + " temperature" : "");
         MainButton.Content = night ? "Good morning" : "Goodnight";
         Look.MarkSwatches(Swatches, _host.Settings);
     }

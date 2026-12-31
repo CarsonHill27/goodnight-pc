@@ -37,7 +37,7 @@ public interface IHost
 public partial class MainWindow : Window
 {
     private const int CountdownSeconds = 10;
-    private const double FullHeight = 882, RowHeight = 36;
+    private const double FullHeight = 954, RowHeight = 36;
 
     private readonly IHost _host;
     private readonly DispatcherTimer _countdown = new() { Interval = TimeSpan.FromSeconds(1) };
@@ -64,6 +64,8 @@ public partial class MainWindow : Window
         ScreenSwitch.IsChecked = host.Settings.ScreenBrightness > 0;
         StartSwitch.IsChecked = host.StartsWithWindows;
         LimitSwitch.IsChecked = host.Settings.NightLimits;
+        AppSwitch.IsChecked = host.Settings.CloseAppsAtNight;
+        HeatSwitch.IsChecked = host.Settings.HeatPopups;
         GaugeTrack.Data = Arc(1);
         _countdown.Tick += (_, _) => { if (--_left <= 0) EndCountdown(true); else Refresh(); };
         _night = host.Settings.Night;
@@ -119,7 +121,7 @@ public partial class MainWindow : Window
         VramBar.Value = u?.VramLoad ?? 0;
         VramBar.Foreground = Look.BarBrush(Resources, u?.VramLoad);
         RamColumn.ToolTip = Usage.FormatMemoryTooltip("Memory", u?.RamUsedGb, u?.RamTotalGb);
-        VramColumn.ToolTip = Usage.FormatMemoryTooltip("Video memory", u?.VramUsedGb, u?.VramTotalGb);
+        VramColumn.ToolTip = Usage.FormatVramTooltip(u);
         LimitSwitch.IsEnabled = _host.CanLimit;
         LimitSwitch.ToolTip = _host.CanLimit ? null : "This needs the helper, which setup can add";
         LimitSwitch.Opacity = _host.CanLimit ? 1 : 0.4;
@@ -144,11 +146,10 @@ public partial class MainWindow : Window
         }
         else
         {
-            Heading.Text = (now.Alert ?? now.Problem) != null ? "Check the cooler" : _night ? "Night settings are on" : "Ready when you are";
-            Note.Text = now.Alert ?? now.Problem ?? _result ?? (_night
-                ? "Press Ctrl+Alt+M to bring everything back."
-                : now.HasCooler ? "Goodnight quiets the fans, mutes the sound and turns off the lights and screens. Everything you have open keeps running."
-                : "Goodnight mutes the sound and turns off the lights and screens. Everything you have open keeps running.");
+            Heading.Text = (now.Alert ?? now.Problem) != null ? "Check the cooler" : now.Heat != null ? "Running hot" : _night ? "Night settings are on" : "Ready when you are";
+            var quieting = now.HasCooler ? "Goodnight quiets the fans, mutes the sound and turns off the lights and screens." : "Goodnight mutes the sound and turns off the lights and screens.";
+            var keeps = _host.Settings.CloseAppsAtNight ? "Discord, Steam and Wallpaper Engine close, and open again in the morning." : "Everything you have open keeps running.";
+            Note.Text = now.Alert ?? now.Problem ?? _result ?? now.Heat ?? (_night ? "Press Ctrl+Alt+M to bring everything back." : quieting + " " + keeps);
             MainButton.Content = _night ? "Good morning" : "Goodnight";
         }
         MainButton.IsEnabled = !_busy || _darken != null;
@@ -294,6 +295,19 @@ public partial class MainWindow : Window
     {
         _host.Settings.NightLimits = LimitSwitch.IsChecked == true;
         await Change(_host.LimitsChanged);
+    }
+
+    /// <summary>Takes effect at the next Goodnight. The morning still opens whatever the night closed.</summary>
+    private void ToggleApps(object sender, RoutedEventArgs e)
+    {
+        _host.Settings.CloseAppsAtNight = AppSwitch.IsChecked == true;
+        _host.Settings.Save();
+    }
+
+    private void ToggleHeat(object sender, RoutedEventArgs e)
+    {
+        _host.Settings.HeatPopups = HeatSwitch.IsChecked == true;
+        _host.Settings.Save();
     }
 
     private bool _changingOther;

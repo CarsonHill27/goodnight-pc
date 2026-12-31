@@ -19,6 +19,7 @@ public interface IWorld
     string Fans(bool night);
     string Shortcut(bool on);
     string Monitors(bool on);
+    string NightApps(bool on);
     IReadOnlyList<string> OpenGames();
 }
 
@@ -31,6 +32,7 @@ public static class Night
     {
         var results = Run(
             ("NZXT CAM", world.CloseCam),
+            ("Discord, Steam and Wallpaper Engine", () => world.NightApps(false)),
             ("Sound", () => world.Sound(false)),
             (FansStep, () => world.Fans(true)),
             ("Pump screen", () => world.PumpScreen(false)),
@@ -60,6 +62,7 @@ public static class Night
 
     public static IReadOnlyList<StepResult> End(IWorld world) => Run(
         ("Monitors", () => world.Monitors(true)),
+        ("Discord, Steam and Wallpaper Engine", () => world.NightApps(true)),
         ("Sound", () => world.Sound(true)),
         (FansStep, () => world.Fans(false)),
         ("Pump screen", () => world.PumpScreen(true)),

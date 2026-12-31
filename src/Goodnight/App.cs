@@ -117,7 +117,7 @@ public sealed class App : Application, IHost
         if (Quitting) return;
         _window.Refresh();
         if (_panel.IsVisible) _panel.Refresh();
-        _clock.Update(Now, Settings.Night);
+        _clock.Update(Now, Settings.Night, Settings.HeatPopups);
         _nightItem.Text = Settings.Night ? "Good morning" : "Goodnight";
         _camItem.Visible = Now.HasCooler && HasCam;
         _quitItem.Text = Now.HasCooler ? $"Quit (fans stay at {Curves.HandOver}%)" : "Quit";
