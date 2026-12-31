@@ -22,7 +22,7 @@ It needs 64-bit Windows 10 or 11 on an Intel or AMD PC. To remove it, use Instal
 - Quiets the fans, only with an NZXT Kraken Z cooler and the NZXT RGB & Fan Controller. On any other PC it never touches the fans.
 - With the optional helper, holds back the CPU and an NVIDIA graphics card so the PC runs cooler and quieter. Work takes somewhat longer.
 - Lists any open games as a reminder without closing them.
-- Closes Wallpaper Engine, Discord and Steam at Goodnight and opens them again in the morning, but only when you turn on the **Close Discord, Steam, Wallpaper Engine at night** switch in the window. It's off by default, and games are never closed.
+- Closes Wallpaper Engine, Discord and Steam at Goodnight and opens them again in the morning, but only when you turn on the **Close Discord, Steam, Wallpaper Engine at night** switch in the window. It's off by default, and games are never closed. Steam is asked to close and gets 15 seconds before it is forced.
 
 If the fan step or the `Ctrl+Alt+M` morning shortcut fails, the screens stay on. Goodnight PC never sleeps, locks or signs out.
 
@@ -30,9 +30,9 @@ You can run Goodnight or Good morning from the main window, the icon beside the 
 
 ## Live usage and themes
 
-- The main window and the taskbar popup both show live CPU, GPU, RAM and VRAM use as percentages, with thin load bars that turn amber at 80% and red at 95%. Hover over the RAM or VRAM numbers to see used and total GB; when the video memory is 80% full or more, the VRAM hover also names the three programs filling it up.
+- The main window and the taskbar popup both show live CPU, GPU, RAM and VRAM use as percentages, with thin load bars that turn amber at 80% and red at 95%. Hover over the RAM or VRAM numbers to see used and total GB.
 - GPU and VRAM load comes from NVIDIA's own driver library (`nvml.dll`). CPU and RAM use built-in Windows calls, so nothing extra is needed and no admin rights are required. A reading that isn't available shows a dash (`–`).
-- A dark mode switch in the window (and a button in the taskbar popup) follows Windows' light or dark setting until you pick one yourself. Night mode is always pure black `#000000` for OLED screens, whatever the day setting is.
+- A dark mode switch in the window (and a button in the taskbar popup) follows Windows' light or dark setting until you pick one yourself; **Follow Windows** beside the switch goes back to that. Night mode is always pure black `#000000` for OLED screens, whatever the day setting is.
 - If the CPU (85 °C) or graphics card (83 °C) stays hot for a few readings in a row, a red exclamation mark appears on the clock icon. The window heading shows **Running hot**, then **Cooling down** while it falls, and clears once both are 75 °C or below. While the CPU stays that hot, the fans and pump also run on a harder curve than the daytime one, until it drops below 75 °C. A hot graphics card only gets the alert: its heat never passes through the loop the fans cool. Nothing pops up by default; the **Pop up a warning when the PC runs hot** switch in the window turns on a balloon tip that names the chip.
 
 ## Lights

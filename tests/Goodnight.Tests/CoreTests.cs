@@ -281,6 +281,40 @@ public class AppsTests
         Assert.Equal(wanted, Apps.NightAppName(process, path));
 
     [Fact]
+    public void Only_the_apps_themselves_are_saved_and_earlier_ones_are_kept()
+    {
+        var saved = new Dictionary<string, string[]> { ["Steam"] = [@"C:\Steam\steam.exe"] };
+        var all = Apps.ToReopen(saved,
+        [
+            ("Wallpaper Engine", @"C:\wallpaper_engine\wallpaper64.exe"), ("Wallpaper Engine", @"C:\wallpaper_engine\bin\webwallpaper32.exe"),
+            ("Discord", @"C:\Discord\Discord.exe"), ("Discord", @"C:\Discord\Discord.exe"),
+        ]);
+        Assert.Equal([@"C:\wallpaper_engine\wallpaper64.exe"], all["Wallpaper Engine"]);
+        Assert.Equal([@"C:\Discord\Discord.exe"], all["Discord"]);
+        Assert.Equal([@"C:\Steam\steam.exe"], all["Steam"]); // Goodnight twice must not forget
+    }
+
+    [Fact]
+    public void An_app_that_will_not_open_is_a_named_failure_and_is_tried_again()
+    {
+        var path = Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N"), "settings.json");
+        try
+        {
+            var s = Settings.Load(path);
+            s.NightAppsSaved = new() { ["Discord"] = ["d"], ["Steam"] = ["s"], ["Wallpaper Engine"] = ["gone"] };
+            var opened = new List<string>();
+            var e = Assert.Throws<InvalidOperationException>(() => Apps.RelaunchNightApps(s, p => p != "gone",
+                p => { if (p == "s") throw new System.ComponentModel.Win32Exception(5); opened.Add(p); }));
+            Assert.Contains("Steam, Wallpaper Engine", e.Message);
+            Assert.Equal(["d"], opened);
+            Assert.Equal(["Steam"], Settings.Load(path).NightAppsSaved.Keys); // one that was removed isn't asked for every morning
+            Assert.Equal("Opened Steam", Apps.RelaunchNightApps(s, _ => true, _ => { }));
+            Assert.Equal("Nothing to open", Apps.RelaunchNightApps(s, _ => true, _ => { }));
+        }
+        finally { Directory.Delete(Path.GetDirectoryName(path)!, true); }
+    }
+
+    [Fact]
     public void Finds_games_but_not_tools_or_helpers() => Assert.Equal(["Wow", "portal2"], Apps.GamesIn(
     [
         @"C:\Program Files (x86)\World of Warcraft\_forever_\Wow.exe",

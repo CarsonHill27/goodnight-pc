@@ -14,8 +14,15 @@ public static class Guard
 
     public static void Start()
     {
-        System.IO.File.Delete(Clean);
+        Unmark(Clean);
         Process.Start(new ProcessStartInfo(Environment.ProcessPath!, $"--guard {Environment.ProcessId}") { UseShellExecute = false })?.Dispose();
+    }
+
+    /// <summary>On a new PC the folder isn't there yet, and deleting from a missing folder is an error.</summary>
+    public static void Unmark(string mark)
+    {
+        Directory.CreateDirectory(Path.GetDirectoryName(mark)!);
+        System.IO.File.Delete(mark);
     }
 
     public static void MarkClean()

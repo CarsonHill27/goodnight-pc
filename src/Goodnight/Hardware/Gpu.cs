@@ -3,9 +3,8 @@ using Goodnight.Core;
 
 namespace Goodnight.Hardware;
 
-/// <summary>What one read of the graphics card gave. Anything the driver won't say is left out. Users are the processes holding graphics memory, with how much each holds.</summary>
-public sealed record GpuMetrics(int? Temp, int? Load, int? VramLoad, double? VramUsedGb, double? VramTotalGb,
-    IReadOnlyList<(int Pid, ulong UsedBytes)>? Users = null);
+/// <summary>What one read of the graphics card gave. Anything the driver won't say is left out.</summary>
+public sealed record GpuMetrics(int? Temp, int? Load, int? VramLoad, double? VramUsedGb, double? VramTotalGb);
 
 /// <summary>GPU temperature, load and memory from NVIDIA's own library.</summary>
 public static class Gpu
@@ -30,7 +29,7 @@ public static class Gpu
         }
     }
 
-    /// <summary>Temperature, load, memory and who holds the memory in one go, so a tick only talks to the driver once.</summary>
+    /// <summary>Temperature, load and memory in one go, so a tick only talks to the driver once.</summary>
     public static GpuMetrics Read()
     {
         double? used = null, total = null;
@@ -42,7 +41,7 @@ public static class Gpu
                 try { temp = Temp(_device, TemperatureSensor, out var value) == 0 ? (int)value : null; }
                 catch (Exception e) when (e is DllNotFoundException or EntryPointNotFoundException) { }
                 var vram = MemoryInGb(ref used, ref total);
-                return new GpuMetrics(temp, Load(), vram, used, total, Processes());
+                return new GpuMetrics(temp, Load(), vram, used, total);
             }
         }
         return new GpuMetrics(null, null, null, null, null);
@@ -78,49 +77,7 @@ public static class Gpu
         catch (Exception e) when (e is DllNotFoundException or EntryPointNotFoundException) { return null; }
     }
 
-    /// <summary>Which processes hold graphics memory, and how much each holds. A driver without it just gets nothing.</summary>
-    private static IReadOnlyList<(int Pid, ulong UsedBytes)>? Processes()
-    {
-        try
-        {
-            var seen = new Dictionary<int, ulong>();
-            Collect(seen, Compute);
-            Collect(seen, Graphics);
-            return seen.Count == 0 ? null : [.. seen.Select(pair => (pair.Key, pair.Value))];
-        }
-        catch (Exception e) when (e is DllNotFoundException or EntryPointNotFoundException) { return null; }
-    }
-
-    private const int InsufficientSize = 7; // NVML_ERROR_INSUFFICIENT_SIZE: the driver then says how many it needs
-
-    private delegate int ProcessesFn(nint device, ref int count, NvmlGpuProcessInfoV3[] infos);
-
-    private static void Collect(Dictionary<int, ulong> seen, ProcessesFn fn)
-    {
-        var count = 64;
-        for (var attempt = 0; attempt < 4; attempt++)
-        {
-            var infos = new NvmlGpuProcessInfoV3[count];
-            var result = fn(_device, ref count, infos);
-            if (result == InsufficientSize) continue;
-            if (result == 0)
-                for (var i = 0; i < Math.Min(count, infos.Length); i++)
-                {
-                    var pid = (int)infos[i].Pid;
-                    seen[pid] = Math.Max(seen.GetValueOrDefault(pid), infos[i].UsedGpuMemory);
-                }
-            return;
-        }
-    }
-
     private static int Clamp(uint value) => (int)Math.Clamp(value, 0, 100);
-
-    [StructLayout(LayoutKind.Sequential)]
-    private struct NvmlGpuProcessInfoV3
-    {
-        public uint Pid;
-        public ulong UsedGpuMemory;
-    }
 
     [StructLayout(LayoutKind.Sequential)]
     private struct NvmlUtilization
@@ -142,6 +99,4 @@ public static class Gpu
     [DllImport("nvml.dll", EntryPoint = "nvmlDeviceGetTemperature")] private static extern int Temp(nint device, int sensor, out uint value);
     [DllImport("nvml.dll", EntryPoint = "nvmlDeviceGetUtilizationRates")] private static extern int Utilization(nint device, out NvmlUtilization rates);
     [DllImport("nvml.dll", EntryPoint = "nvmlDeviceGetMemoryInfo")] private static extern int Memory(nint device, out NvmlMemory memory);
-    [DllImport("nvml.dll", EntryPoint = "nvmlDeviceGetComputeRunningProcesses_v3")] private static extern int Compute(nint device, ref int count, [Out] NvmlGpuProcessInfoV3[] infos);
-    [DllImport("nvml.dll", EntryPoint = "nvmlDeviceGetGraphicsRunningProcesses_v3")] private static extern int Graphics(nint device, ref int count, [Out] NvmlGpuProcessInfoV3[] infos);
 }

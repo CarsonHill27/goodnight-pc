@@ -18,7 +18,6 @@ public sealed class World(Engine engine, HelperLink helper, Settings settings, S
 
     public string Fans(bool night)
     {
-        engine.WaitUntilConnected(12000);
         engine.SetNight(night);
         return !engine.HasCooler ? "Left to the PC" : night ? "Quiet" : "Normal";
     }

@@ -15,8 +15,8 @@ public sealed class Health
     public bool TooHotForQuiet(double? cpu)
     {
         if (cpu is not { } t) return _cpuHot;
-        _cpu = t >= 85 ? _cpu + 1 : 0;
-        return _cpuHot = _cpu >= Patience || _cpuHot && t > 75;
+        _cpu = t >= TooHotCpu ? _cpu + 1 : 0;
+        return _cpuHot = _cpu >= Patience || _cpuHot && t > CooledDownChips;
     }
 
     /// <param name="pumpRpm">Null when the cooler didn't answer, which is handled elsewhere.</param>

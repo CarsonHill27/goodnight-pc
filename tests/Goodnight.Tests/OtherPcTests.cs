@@ -26,6 +26,29 @@ public class OtherPcTests
     }
 
     [Fact]
+    public void The_first_start_on_a_new_PC_has_no_folder_yet()
+    {
+        var folder = Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N"));
+        Guard.Unmark(Path.Combine(folder, "closed-on-purpose"));
+        Assert.True(Directory.Exists(folder));
+        Directory.Delete(folder);
+    }
+
+    [Fact]
+    public void Without_an_answer_from_the_cooler_night_is_still_saved_and_heat_still_warned_about()
+    {
+        var settings = Fresh();
+        using var engine = new Engine(settings, () => 91, () => throw new IOException("no answer"));
+        Assert.Throws<IOException>(() => engine.SetNight(true, 100));
+        Assert.True(settings.Night); // so the button offers Good morning
+        Assert.Throws<IOException>(() => engine.SetNight(false, 100));
+        Assert.False(settings.Night);
+        for (var i = 0; i < 300 && engine.Now.Heat == null; i++) Thread.Sleep(50);
+        Assert.Contains("CPU 91\u00B0", engine.Now.Heat);
+        Assert.StartsWith("no answer\nCPU 91\u00B0", engine.Now.Trouble);
+    }
+
+    [Fact]
     public void A_cooler_that_was_there_before_and_is_gone_is_a_problem()
     {
         var settings = Fresh();

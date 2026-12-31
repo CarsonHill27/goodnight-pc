@@ -40,7 +40,7 @@ public sealed class ClockIcon : IDisposable
     /// <summary>Windows allows 127 characters.</summary>
     public static string Summary(Reading now, bool night)
     {
-        var text = now.Alert ?? now.Problem;
+        var text = now.Trouble;
         if (text == null)
         {
             text = night ? "Goodnight PC: night settings on" : "Goodnight PC";

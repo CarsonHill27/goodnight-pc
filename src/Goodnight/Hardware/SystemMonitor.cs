@@ -1,4 +1,3 @@
-using System.Diagnostics;
 using System.Runtime.InteropServices;
 using Goodnight.Core;
 
@@ -19,22 +18,7 @@ public sealed class SystemMonitor
         int? ram = null;
         double? ramUsed = null, ramTotal = null;
         Memory(ref ram, ref ramUsed, ref ramTotal);
-        return (gpu.Temp, new SystemUsage(cpu, gpu.Load, ram, gpu.VramLoad, ramUsed, ramTotal, gpu.VramUsedGb, gpu.VramTotalGb, VramUsers(gpu.Users)));
-    }
-
-    /// <summary>Which apps hold the graphics card's memory, biggest first. A process that won't open is left out, so a tick never fails over it.</summary>
-    private static IReadOnlyList<VramUser>? VramUsers(IReadOnlyList<(int Pid, ulong UsedBytes)>? users)
-    {
-        if (users is not { Count: > 0 }) return null;
-        var totals = new Dictionary<string, double>();
-        foreach (var (pid, bytes) in users)
-            try
-            {
-                using var p = Process.GetProcessById(pid);
-                if (p.ProcessName is { Length: > 0 } name) totals[name] = totals.GetValueOrDefault(name) + Usage.BytesToGb(bytes);
-            }
-            catch (Exception e) when (e is ArgumentException or InvalidOperationException or System.ComponentModel.Win32Exception) { }
-        return [.. totals.OrderByDescending(x => x.Value).Select(x => new VramUser(x.Key, x.Value))];
+        return (gpu.Temp, new SystemUsage(cpu, gpu.Load, ram, gpu.VramLoad, ramUsed, ramTotal, gpu.VramUsedGb, gpu.VramTotalGb));
     }
 
     /// <summary>Busy per cent since the last call. Windows gives one sample at a time, so the first call has nothing to compare it with.</summary>

@@ -41,11 +41,11 @@ The app talks to the helper over the local pipe `GoodnightPC.Helper` (allowed on
 
 Settings and the log (`goodnight.log`, rotated to `goodnight.log.old` past 1 MB) are in `%LOCALAPPDATA%\GoodnightPC`. In `settings.json`, `LightsAreOurs` is still saved under the property name `BoardIsOurs`. `DarkMode` is a `bool?`: `null` means follow Windows' light or dark setting, and the app's night mode is always pure black regardless.
 
-`UsageTests.cs` covers the usage math (CPU percent from `GetSystemTimes`, clamped percentages, tooltips) and the theme rules. The NVML utilization, memory and per-process VRAM calls in `Gpu.cs` haven't been tried on real NVIDIA hardware yet; the temperature call has.
+`UsageTests.cs` covers the usage math (CPU percent from `GetSystemTimes`, clamped percentages, tooltips) and the theme rules. Don't add per-program video memory through NVML: on Windows the driver answers "not available" for each program (checked on an RTX 4070 Ti).
 
 ## Safety rules
 
-- Never close, suspend or restart the user's programs or games. Never sleep, lock or sign out. NZXT CAM is the one exception, and only when this app takes over its cooler. The night-apps switch is the other exception: with it on (`CloseAppsAtNight`, off by default), Goodnight closes Wallpaper Engine, Discord and Steam, and Good morning opens what it closed again, using the paths saved when it closed them.
+- Never close, suspend or restart the user's programs or games. Never sleep, lock or sign out. NZXT CAM is the one exception, and only when this app takes over its cooler. The night-apps switch is the other exception: with it on (`CloseAppsAtNight`, off by default), Goodnight closes Wallpaper Engine, Discord and Steam, and Good morning opens what it closed again, using the paths saved when it closed them. Steam is asked to close first and gets 15 seconds.
 - Never control a fan or pump on hardware that hasn't been tested. Without the known NZXT parts, leave cooling to the PC.
 - If a temperature can't be trusted, run the fans at full speed. A cooler that was found once and then disappears is an error, not a PC without one.
 - `Core/Health.cs` forces full speed after 4 consecutive bad readings: pump `< 800 rpm`, fan `< 200 rpm` (at `>= 15%` duty), or coolant `>= 55 °C` (clears at `<= 51 °C`). CPU `>= 85 °C` for 4 readings switches from the quiet night curve to a hot curve stronger than the day curve until it drops to `<= 75 °C`. The same 4-reading patience drives the heat alert: CPU `>= 85 °C` or graphics `>= 83 °C` puts a red `!` on the tray icon, and a balloon tip naming the chip only shows with the `HeatPopups` switch on (off by default); while it cools it says "Cooling down" and clears once both drop to `<= 75 °C`.

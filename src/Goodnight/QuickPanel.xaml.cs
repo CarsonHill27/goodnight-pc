@@ -66,8 +66,8 @@ public partial class QuickPanel : Window
         VramBar.Value = u?.VramLoad ?? 0;
         VramBar.Foreground = Look.BarBrush(Resources, u?.VramLoad);
         RamColumn.ToolTip = Usage.FormatMemoryTooltip("Memory", u?.RamUsedGb, u?.RamTotalGb);
-        VramColumn.ToolTip = Usage.FormatVramTooltip(u);
-        var problem = now.Alert ?? now.Problem;
+        VramColumn.ToolTip = Usage.FormatMemoryTooltip("Video memory", u?.VramUsedGb, u?.VramTotalGb);
+        var problem = now.Trouble;
         Heading.Text = problem != null ? "Check the cooler" : now.Heat != null ? "Running hot" : night ? "Night settings on" : "All good";
         Note.Text = problem != null ? problem.Length > 46 ? "Open the app for details." : problem
             : now.Heat ?? (dial.Label.Length > 0 ? dial.Label + " temperature" : "");
@@ -78,7 +78,7 @@ public partial class QuickPanel : Window
     private void ToggleDark(object sender, RoutedEventArgs e)
     {
         _host.Settings.DarkMode = !Look.IsDark(_host.Settings);
-        _host.ThemeChanged();
+        try { _host.ThemeChanged(); } catch (Exception problem) { Refresh(); Note.Text = problem.Message; }
     }
 
     /// <summary>Clicking the icon again closes it. That click has already taken focus away, so check how long ago that was.</summary>

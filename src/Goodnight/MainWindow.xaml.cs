@@ -87,6 +87,7 @@ public partial class MainWindow : Window
         var dark = Look.IsDark(_host.Settings);
         if (dark != _dark) { _dark = dark; Paint(false); }
         DarkSwitch.IsChecked = _dark;
+        FollowButton.Visibility = _host.Settings.DarkMode == null ? Visibility.Collapsed : Visibility.Visible;
         _camHasCooler = !now.Connected && now.Problem?.Contains("CAM") == true;
         var dial = Look.Dial(now);
         (Coolant.Text, CoolantLabel.Text) = (dial.Number, dial.Label);
@@ -121,7 +122,7 @@ public partial class MainWindow : Window
         VramBar.Value = u?.VramLoad ?? 0;
         VramBar.Foreground = Look.BarBrush(Resources, u?.VramLoad);
         RamColumn.ToolTip = Usage.FormatMemoryTooltip("Memory", u?.RamUsedGb, u?.RamTotalGb);
-        VramColumn.ToolTip = Usage.FormatVramTooltip(u);
+        VramColumn.ToolTip = Usage.FormatMemoryTooltip("Video memory", u?.VramUsedGb, u?.VramTotalGb);
         LimitSwitch.IsEnabled = _host.CanLimit;
         LimitSwitch.ToolTip = _host.CanLimit ? null : "This needs the helper, which setup can add";
         LimitSwitch.Opacity = _host.CanLimit ? 1 : 0.4;
@@ -146,10 +147,10 @@ public partial class MainWindow : Window
         }
         else
         {
-            Heading.Text = (now.Alert ?? now.Problem) != null ? "Check the cooler" : now.Heat != null ? "Running hot" : _night ? "Night settings are on" : "Ready when you are";
+            Heading.Text = now.Trouble != null ? "Check the cooler" : now.Heat != null ? "Running hot" : _night ? "Night settings are on" : "Ready when you are";
             var quieting = now.HasCooler ? "Goodnight quiets the fans, mutes the sound and turns off the lights and screens." : "Goodnight mutes the sound and turns off the lights and screens.";
             var keeps = _host.Settings.CloseAppsAtNight ? "Discord, Steam and Wallpaper Engine close, and open again in the morning." : "Everything you have open keeps running.";
-            Note.Text = now.Alert ?? now.Problem ?? _result ?? now.Heat ?? (_night ? "Press Ctrl+Alt+M to bring everything back." : quieting + " " + keeps);
+            Note.Text = now.Trouble ?? _result ?? now.Heat ?? (_night ? "Press Ctrl+Alt+M to bring everything back." : quieting + " " + keeps);
             MainButton.Content = _night ? "Good morning" : "Goodnight";
         }
         MainButton.IsEnabled = !_busy || _darken != null;
@@ -301,13 +302,13 @@ public partial class MainWindow : Window
     private void ToggleApps(object sender, RoutedEventArgs e)
     {
         _host.Settings.CloseAppsAtNight = AppSwitch.IsChecked == true;
-        _host.Settings.Save();
+        ChangeHere(_host.Settings.Save);
     }
 
     private void ToggleHeat(object sender, RoutedEventArgs e)
     {
         _host.Settings.HeatPopups = HeatSwitch.IsChecked == true;
-        _host.Settings.Save();
+        ChangeHere(_host.Settings.Save);
     }
 
     private bool _changingOther;
@@ -331,12 +332,30 @@ public partial class MainWindow : Window
         Refresh();
     }
 
-    private void ToggleStart(object sender, RoutedEventArgs e) => _host.StartsWithWindows = StartSwitch.IsChecked == true;
+    private void ToggleStart(object sender, RoutedEventArgs e)
+    {
+        ChangeHere(() => _host.StartsWithWindows = StartSwitch.IsChecked == true);
+        StartSwitch.IsChecked = _host.StartsWithWindows;
+    }
 
     private void ToggleDark(object sender, RoutedEventArgs e)
     {
         _host.Settings.DarkMode = DarkSwitch.IsChecked == true;
-        _host.ThemeChanged();
+        ChangeHere(_host.ThemeChanged);
+    }
+
+    private void FollowWindows(object sender, RoutedEventArgs e)
+    {
+        _host.Settings.DarkMode = null;
+        ChangeHere(_host.ThemeChanged);
+    }
+
+    /// <summary>For quick changes that stay on the window's thread. A file that can't be written is named, not a crash.</summary>
+    private void ChangeHere(Action change)
+    {
+        try { change(); _result = null; }
+        catch (Exception e) { _result = e.Message; }
+        Refresh();
     }
 
     private async Task Change(Action change)

@@ -49,7 +49,7 @@ public class PreviewTests
                 var alert = new Host { Now = Calm with { Coolant = 41, FanDuty = 100, PumpRpm = 200, Gpu = 51, Cpu = 88, Alert = "The pump has almost stopped. Save your work and shut the PC down.", Usage = new(82, 35, 61, 28, 19.5, 32.0, 3.4, 12.0) } };
                 alert.Settings.DarkMode = false;
                 Draw("alert", alert);
-                var heat = new Host { Now = Calm with { Cpu = 91, Heat = "CPU 91°", Usage = new(88, 74, 61, 92, 19.5, 32.0, 11.2, 12.0, [new VramUser("Chrome", 6.4), new VramUser("Game", 3.1)]) } };
+                var heat = new Host { Now = Calm with { Cpu = 91, Heat = "CPU 91°", Usage = new(88, 74, 61, 92, 19.5, 32.0, 11.2, 12.0) } };
                 heat.Settings.DarkMode = false;
                 Draw("heat", heat);
                 DrawPanel("panel-day", day);

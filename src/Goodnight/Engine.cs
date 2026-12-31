@@ -7,6 +7,9 @@ namespace Goodnight;
 
 public sealed record Reading(bool Connected, double? Coolant, int FanRpm, int FanDuty, int PumpRpm, int? Gpu, string? Problem, double? Cpu = null, string? Alert = null, bool HasCooler = true, SystemUsage? Usage = null, string? Heat = null)
 {
+    /// <summary>What is wrong with the cooling, or null. Heat is added, because it matters most when the cooler can't be reached.</summary>
+    public string? Trouble => Alert ?? (Problem != null && Heat != null ? $"{Problem}\n{Heat}" : Problem);
+
     public static readonly Reading Starting = new(false, null, 0, 0, 0, null, "Connecting to the cooler");
 }
 
@@ -27,6 +30,7 @@ public sealed class Engine : IDisposable
     private int _misses, _duty;
     private byte _orientation;
     private Health _health = new();
+    private readonly Health _chips = new(); // kept when the cooler reconnects, because the chips stay as hot as they were
     private readonly SystemMonitor _monitor = new();
     private PumpScreen? _screen;
     private int _screenFailures, _fanMisses;
@@ -72,14 +76,15 @@ public sealed class Engine : IDisposable
                     Screens.KeepAwake(_settings.Night);
                     var (gpu, usage) = _monitor.Read();
                     var cpu = _cpu();
-                    _now = new(false, null, 0, 0, 0, gpu, null, cpu, HasCooler: false, Usage: usage, Heat: _health.CheckHeat(cpu, gpu));
+                    _now = new(false, null, 0, 0, 0, gpu, null, cpu, HasCooler: false, Usage: usage, Heat: _chips.CheckHeat(cpu, gpu));
                 }
             }
             catch (Exception e)
             {
                 Disconnect();
                 var (gpu, usage) = _monitor.Read();
-                _now = _now with { Connected = false, Coolant = null, Gpu = gpu, Cpu = _cpu(), Alert = null, Heat = null, Problem = e.Message, HasCooler = true, Usage = usage };
+                var cpu = _cpu();
+                _now = _now with { Connected = false, Coolant = null, Gpu = gpu, Cpu = cpu, Alert = null, Heat = _chips.CheckHeat(cpu, gpu), Problem = e.Message, HasCooler = true, Usage = usage };
             }
             var state = _now.Alert?.Split('(')[0] ?? _now.Problem ?? (_now.HasCooler ? "in control" : "no NZXT cooler, so the PC runs its own fans"); // the temperature in an alert keeps changing
             if (state != _lastState) Log.Write((_lastState = state) + (_now.HasCooler ? $": coolant {_now.Coolant:0.0} C, fans {_now.FanDuty}%, pump {_now.PumpRpm} rpm" : ""));
@@ -89,6 +94,7 @@ public sealed class Engine : IDisposable
                 if (_jobs.TryTake(out var job, (int)left)) { job(); until = Math.Min(until, Environment.TickCount64 + 150); }
         }
         try { if (_fans != null) SetFans(Curves.HandOver); } catch (Exception e) { Log.Write("hand-over failed: " + e.Message); }
+        try { _kraken?.Send(Messages.PumpCurve(Curves.Pump(CurveMode.Day))); } catch (Exception e) { Log.Write("pump hand-over failed: " + e.Message); }
         try { _kraken?.Send(Messages.KrakenFanCurve(Curves.KrakenFan(CurveMode.Day))); } catch (Exception e) { Log.Write("cooler fan hand-over failed: " + e.Message); }
         try { _kraken?.Send(Messages.ScreenShowsCoolant); } catch (Exception) { /* closing anyway */ }
         Disconnect();
@@ -146,7 +152,7 @@ public sealed class Engine : IDisposable
         _fanMisses = fan == null ? _fanMisses + 1 : 0;
         var alert = _health.Check(coolant, pump, fan, _duty);
         var cpu = _cpu();
-        var mode = _health.TooHotForQuiet(cpu) ? CurveMode.Hot : _settings.Night ? CurveMode.Night : CurveMode.Day;
+        var mode = _chips.TooHotForQuiet(cpu) ? CurveMode.Hot : _settings.Night ? CurveMode.Night : CurveMode.Day;
         var curve = alert != null ? Messages.PumpFlatOut : Messages.PumpCurve(Curves.Pump(mode));
         if (_pumpCurve == null || !curve.SequenceEqual(_pumpCurve)) _kraken.Send(_pumpCurve = curve);
         var fanCurve = alert != null ? Messages.KrakenFanFlatOut : Messages.KrakenFanCurve(Curves.KrakenFan(mode));
@@ -163,7 +169,7 @@ public sealed class Engine : IDisposable
 
         var (gpu, usage) = _monitor.Read();
         _now = new(true, coolant, fan ?? _now.FanRpm, _duty, pump ?? _now.PumpRpm, gpu,
-            coolant == null ? "Can't read the coolant, so the fans are at full speed" : null, cpu, alert, Usage: usage, Heat: _health.CheckHeat(cpu, gpu));
+            coolant == null ? "Can't read the coolant, so the fans are at full speed" : null, cpu, alert, Usage: usage, Heat: _chips.CheckHeat(cpu, gpu));
         KeepScore();
         ShowPicture();
     }
@@ -263,11 +269,13 @@ public sealed class Engine : IDisposable
             if (Environment.TickCount64 > end) throw new IOException(_now.Problem ?? "the cooler isn't connected");
     }
 
-    /// <summary>Changes the fan rule at once. Lights and screen follow through their own steps.</summary>
-    public void SetNight(bool night)
+    /// <summary>Changes the fan rule at once. Lights and screen follow through their own steps. The choice is saved before
+    /// anything can fail, because the other steps go ahead anyway and the main button has to offer the way back.</summary>
+    public void SetNight(bool night, int patience = 12000)
     {
         _settings.Night = night;
         _settings.Save();
+        WaitUntilConnected(patience);
         Do(() =>
         {
             Screens.KeepAwake(night);

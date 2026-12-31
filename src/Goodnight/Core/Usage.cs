@@ -1,12 +1,8 @@
 namespace Goodnight.Core;
 
-/// <summary>One app's share of the graphics card's memory.</summary>
-public sealed record VramUser(string Name, double UsedGb);
-
 /// <summary>How busy the PC is right now. A number that can't be read is left out, never shown as zero.</summary>
 public sealed record SystemUsage(int? CpuLoad, int? GpuLoad, int? RamLoad, int? VramLoad,
-    double? RamUsedGb = null, double? RamTotalGb = null, double? VramUsedGb = null, double? VramTotalGb = null,
-    IReadOnlyList<VramUser>? VramUsers = null)
+    double? RamUsedGb = null, double? RamTotalGb = null, double? VramUsedGb = null, double? VramTotalGb = null)
 {
     public static readonly SystemUsage Empty = new(null, null, null, null);
 }
@@ -36,15 +32,6 @@ public static class Usage
 
     public static string? FormatMemoryTooltip(string label, double? usedGb, double? totalGb) =>
         usedGb is { } used && totalGb is > 0 ? $"{label}: {used:0.0} / {totalGb.Value:0.0} GB" : null;
-
-    /// <summary>The video memory tooltip. When it is nearly full, it also names the apps filling it up.</summary>
-    public static string? FormatVramTooltip(SystemUsage? u)
-    {
-        if (FormatMemoryTooltip("Video memory", u?.VramUsedGb, u?.VramTotalGb) is not { } tip) return null;
-        if (u!.VramLoad >= 80 && u.VramUsers is { Count: > 0 })
-            tip += " \u2014 " + string.Join(", ", u.VramUsers.Where(v => v.UsedGb >= 0.05).OrderByDescending(v => v.UsedGb).Take(3).Select(v => $"{v.Name} ({v.UsedGb:0.0})"));
-        return tip;
-    }
 
     /// <summary>What the window looks like: the person's own pick if there is one, and otherwise Windows' theme.</summary>
     public static bool ResolveDarkMode(bool? saved, bool systemPrefersDark) => saved ?? systemPrefersDark;

@@ -54,8 +54,6 @@ public static class Look
 
     public static Color C(string hex) => (Color)ColorConverter.ConvertFromString(hex);
 
-    public static void Paint(ResourceDictionary resources, bool night) => Paint(resources, night, false);
-
     public static void Paint(ResourceDictionary resources, bool night, bool dark)
     {
         var p = Palette(night, dark);

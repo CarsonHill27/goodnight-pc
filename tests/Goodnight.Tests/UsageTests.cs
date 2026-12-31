@@ -76,18 +76,6 @@ public class UsageTests
     }
 
     [Fact]
-    public void The_video_memory_tooltip_names_who_is_filling_it_when_nearly_full()
-    {
-        Assert.Null(Usage.FormatVramTooltip(null));
-        Assert.Null(Usage.FormatVramTooltip(new SystemUsage(10, 20, 30, 40)));
-        var calm = new SystemUsage(10, 20, 30, 60, 8.0, 16.0, 9.6, 16.0, [new VramUser("Chrome", 6.0)]);
-        Assert.Equal("Video memory: 9.6 / 16.0 GB", Usage.FormatVramTooltip(calm)); // under 80 per cent: no names
-        var full = new SystemUsage(10, 20, 30, 92, 15.0, 16.0, 14.7, 16.0,
-            [new VramUser("Chrome", 6.4), new VramUser("Game", 4.2), new VramUser("Discord", 2.1), new VramUser("Helper", 1.0), new VramUser("Tiny", 0.01)]);
-        Assert.Equal("Video memory: 14.7 / 16.0 GB — Chrome (6.4), Game (4.2), Discord (2.1)", Usage.FormatVramTooltip(full));
-    }
-
-    [Fact]
     public void The_window_follows_Windows_until_someone_picks_a_side()
     {
         Assert.True(Usage.ResolveDarkMode(null, true));
