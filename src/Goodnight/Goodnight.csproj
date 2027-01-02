@@ -10,7 +10,7 @@
     <ApplicationManifest>app.manifest</ApplicationManifest>
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
-    <Version>0.4.0</Version>
+    <Version>0.5.0</Version>
     <AssemblyName>GoodnightPC</AssemblyName>
     <Product>Goodnight PC</Product>
     <AssemblyTitle>Goodnight PC</AssemblyTitle>
