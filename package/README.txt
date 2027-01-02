@@ -32,7 +32,7 @@ WHAT IT DOES AT NIGHT
   Controller. On any other PC it never touches your fans.
 - Lists any open games as a reminder without closing them.
 - A switch in the window, off until you turn it on, closes Wallpaper
-  Engine, Discord and Steam at Goodnight and opens them again in the
+  Engine, Discord, Steam and Medal at Goodnight and opens them again in the
   morning. Games are never closed. Steam is asked to close and gets 15
   seconds before it is forced. An app that won't open again is named in
   the window and tried again the next time you press Good morning.
@@ -41,6 +41,19 @@ If the fans or Ctrl+Alt+M fail, the screens stay on and the button changes to
 Good morning, so you can undo the rest. The PC does not sleep, lock or sign out.
 You can run Goodnight or Good morning from the window, the icon beside the
 clock, the taskbar right-click menu, or Ctrl+Alt+M at night.
+
+
+VR MODE
+
+- The VR mode button under Goodnight closes Wallpaper Engine, Medal,
+  Strata, ChatGPT with Codex, Claude and T3 Code, so VR gets more of the PC.
+  Leave VR mode opens them again. It also closes NZXT CAM when this app runs
+  the cooler, and leaves that closed.
+- AI work that is still running stops, so let it finish first. Command-line
+  copies of Claude and Codex close too, but can't be opened again for you.
+- Steam, Discord, Spotify, Virtual Desktop, browsers and games stay open. Unity
+  is only mentioned, because it may hold unsaved work.
+- Goodnight works from VR mode. Everything stays closed until Good morning.
 
 
 WHAT YOU SEE

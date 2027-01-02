@@ -21,6 +21,8 @@ public interface IHost
     bool StartsWithWindows { get; set; }
     IReadOnlyList<StepResult> BeginNight(Func<string, bool> mayDarken, Action<string> tell);
     IReadOnlyList<StepResult> EndNight();
+    IReadOnlyList<StepResult> EnterVr(Action<string> tell);
+    IReadOnlyList<StepResult> LeaveVr();
     void TakeOverFromCam();
     void LightsChanged();
     void ScreenChanged();
@@ -37,12 +39,13 @@ public interface IHost
 public partial class MainWindow : Window
 {
     private const int CountdownSeconds = 10;
-    private const double FullHeight = 954, RowHeight = 36;
+    private const double FullHeight = 1004, RowHeight = 36, VrHeight = 50;
 
     private readonly IHost _host;
     private readonly DispatcherTimer _countdown = new() { Interval = TimeSpan.FromSeconds(1) };
     private TaskCompletionSource<bool>? _darken;
     private bool _busy, _night, _camHasCooler, _dark;
+    private bool? _toVr; // where a VR change is heading, while it runs
     private int _left;
     private double _scale = 1;
     private string? _result;
@@ -94,7 +97,12 @@ public partial class MainWindow : Window
         Gauge.Data = Arc(dial.Share);
         GaugeTrack.Visibility = dial.Label.Length > 0 ? Visibility.Visible : Visibility.Hidden;
         FanColumn.Visibility = PumpColumn.Visibility = PumpRow.Visibility = now.HasCooler ? Visibility.Visible : Visibility.Collapsed;
-        var height = Math.Round((now.HasCooler ? FullHeight : FullHeight - RowHeight) * _scale);
+        var offersVr = OffersVr(now, _night);
+        VrButton.Visibility = offersVr ? Visibility.Visible : Visibility.Collapsed;
+        VrButton.Content = _toVr ?? _host.Settings.Vr ? "Leave VR mode" : "VR mode";
+        VrButton.IsEnabled = !_busy;
+        VrButton.Opacity = _busy ? 0.45 : 1;
+        var height = Math.Round((TallestHeight - (offersVr ? 0 : VrHeight)) * _scale);
         if (Height != height) Height = height;
         StartText.Text = now.HasCooler && _host.HasCam ? "Start with Windows instead of CAM" : "Start with Windows";
         var other = _host.Other;
@@ -136,8 +144,8 @@ public partial class MainWindow : Window
         }
         else if (_busy)
         {
-            Heading.Text = _night ? "Getting ready for the night" : "Bringing everything back";
-            Note.Text = "This takes a few seconds.";
+            Heading.Text = _night ? "Getting ready for the night" : _toVr == true ? "Getting ready for VR" : "Bringing everything back";
+            Note.Text = _toVr != null ? "This can take up to 20 seconds." : "This takes a few seconds.";
         }
         else if (_camHasCooler)
         {
@@ -147,14 +155,20 @@ public partial class MainWindow : Window
         }
         else
         {
-            Heading.Text = now.Trouble != null ? "Check the cooler" : now.Heat != null ? "Running hot" : _night ? "Night settings are on" : "Ready when you are";
+            Heading.Text = now.Trouble != null ? "Check the cooler" : now.Heat != null ? "Running hot" : _night ? "Night settings are on" : _host.Settings.Vr ? "VR mode is on" : "Ready when you are";
             var quieting = now.HasCooler ? "Goodnight quiets the fans, mutes the sound and turns off the lights and screens." : "Goodnight mutes the sound and turns off the lights and screens.";
-            var keeps = _host.Settings.CloseAppsAtNight ? "Discord, Steam and Wallpaper Engine close, and open again in the morning." : "Everything you have open keeps running.";
-            Note.Text = now.Trouble ?? _result ?? now.Heat ?? (_night ? "Press Ctrl+Alt+M to bring everything back." : quieting + " " + keeps);
+            var keeps = _host.Settings.CloseAppsAtNight ? "Discord, Steam, Medal and Wallpaper Engine close, and open again in the morning." : "Everything you have open keeps running.";
+            Note.Text = now.Trouble ?? _result ?? now.Heat ?? (_night ? "Press Ctrl+Alt+M to bring everything back." : _host.Settings.Vr ? "Wallpaper Engine, Medal and the AI apps open again when you leave." : quieting + " " + keeps);
             MainButton.Content = _night ? "Good morning" : "Goodnight";
         }
         MainButton.IsEnabled = !_busy || _darken != null;
     }
+
+    /// <summary>Not at night, and not while NZXT CAM has the cooler or that isn't known yet, because VR mode would take it without asking.</summary>
+    public static bool OffersVr(Reading now, bool night) => !night && now != Reading.Starting && (now.Connected || now.Problem?.Contains("CAM") != true);
+
+    /// <summary>How tall it gets before any shrinking, with every button that can appear.</summary>
+    public double TallestHeight => _host.Now.HasCooler ? FullHeight : FullHeight - RowHeight;
 
     /// <summary>On a small screen the whole window shrinks, so its last rows stay in reach.</summary>
     public void FitInto(double height)
@@ -225,6 +239,17 @@ public partial class MainWindow : Window
         if (!_night && !_busy && !_camHasCooler) PressMain(this, new());
     }
 
+    private void PressVr(object sender, RoutedEventArgs e) => ToggleVr();
+
+    /// <summary>Also called by the panel by the clock.</summary>
+    public void ToggleVr()
+    {
+        if (_busy || _darken != null || !OffersVr(_host.Now, _night)) return;
+        _toVr = !_host.Settings.Vr;
+        if (_toVr == false) Work(_host.LeaveVr, null);
+        else Work(() => _host.EnterVr(text => _result = text), null);
+    }
+
     /// <summary>Also called by Ctrl+Alt+M.</summary>
     public async void Morning()
     {
@@ -245,7 +270,7 @@ public partial class MainWindow : Window
             if (results != null && Night.Summary(results) is var summary && summary != "All good") _result ??= summary;
         }
         catch (Exception e) { _result = e.Message; }
-        _busy = false;
+        (_busy, _toVr) = (false, null);
         StartSwitch.IsChecked = _host.StartsWithWindows;
         if (_night != _host.Settings.Night) { _night = _host.Settings.Night; Paint(true); }
         Refresh();

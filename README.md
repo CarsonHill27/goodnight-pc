@@ -22,11 +22,21 @@ It needs 64-bit Windows 10 or 11 on an Intel or AMD PC. To update, do the same w
 - Quiets the fans, only with an NZXT Kraken Z cooler and the NZXT RGB & Fan Controller. On any other PC it never touches the fans.
 - With the optional helper, holds back the CPU and an NVIDIA graphics card so the PC runs cooler and quieter. Work takes somewhat longer.
 - Lists any open games as a reminder without closing them.
-- Closes Wallpaper Engine, Discord and Steam at Goodnight and opens them again in the morning, but only when you turn on the **Close Discord, Steam, Wallpaper Engine at night** switch in the window. It's off by default, and games are never closed. Steam is asked to close and gets 15 seconds before it is forced. An app that won't open again is named in the window and tried again the next time you press Good morning.
+- Closes Wallpaper Engine, Discord, Steam and Medal at Goodnight and opens them again in the morning, but only when you turn on the **Close Discord, Steam, Medal, wallpaper at night** switch in the window. It's off by default, and games are never closed. Steam is asked to close and gets 15 seconds before it is forced. An app that won't open again is named in the window and tried again the next time you press Good morning.
 
 If the fan step or the `Ctrl+Alt+M` morning shortcut fails, the screens stay on and the button changes to **Good morning**, so you can undo the rest. Goodnight PC never sleeps, locks or signs out.
 
 You can run Goodnight or Good morning from the main window, the icon beside the clock, the taskbar right-click menu, or `Ctrl+Alt+M` at night. A small watcher process restarts the app if it crashes. Settings and `goodnight.log` are in `%LOCALAPPDATA%\GoodnightPC`.
+
+## VR mode
+
+The **VR mode** button under Goodnight, also in the taskbar popup, closes programs that take power away from VR: Wallpaper Engine, Medal, Strata, ChatGPT with Codex, Claude and T3 Code. It also closes NZXT CAM when this app runs the cooler. **Leave VR mode** opens them again, except CAM.
+
+- AI work that is still running stops, so let it finish first. Command-line copies of Claude and Codex close too, but can't be opened again for you.
+- Steam, SteamVR, Discord, Spotify, Virtual Desktop, browsers and games stay open. Unity is never closed, because it may hold unsaved work, but you get a reminder that it's open.
+- Sound, screens, lights, fans and power limits don't change.
+- You can press Goodnight from VR mode. Everything stays closed until Good morning.
+- VR mode stays on until you leave it, even after a restart.
 
 ## Live usage and themes
 

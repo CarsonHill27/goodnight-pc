@@ -12,8 +12,18 @@ public sealed class World(Engine engine, HelperLink helper, Settings settings, S
     public string CloseCam() => engine.HasCooler ? Apps.CloseCam() : "Left alone";
     /// <summary>The closing follows the switch. The morning opens whatever the night closed, even if the switch was turned off since.</summary>
     public string NightApps(bool on) => !on
-        ? settings.CloseAppsAtNight ? Apps.CloseNightApps(settings) : "Left alone"
-        : Apps.RelaunchNightApps(settings);
+        ? settings.CloseAppsAtNight ? Apps.CloseApps(settings, AppGroup.Night) : "Left alone"
+        : VrApps(true); // both share one list, so the morning also ends VR mode
+
+    /// <summary>The choice is saved before anything can fail, so the button always offers the way back.</summary>
+    public string VrApps(bool on)
+    {
+        settings.Vr = !on;
+        settings.Save();
+        return on ? Apps.ReopenApps(settings) : Apps.CloseApps(settings, AppGroup.Vr);
+    }
+
+    public bool UnityOpen => Apps.UnityOpen;
     public string Sound(bool on) => on ? sound.Morning() : sound.Night();
 
     public string Fans(bool night)

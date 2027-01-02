@@ -17,6 +17,8 @@ public class PreviewTests
         public bool StartsWithWindows { get; set; } = true;
         public IReadOnlyList<StepResult> BeginNight(Func<string, bool> a, Action<string> b) => [];
         public IReadOnlyList<StepResult> EndNight() => [];
+        public IReadOnlyList<StepResult> EnterVr(Action<string> a) => [];
+        public IReadOnlyList<StepResult> LeaveVr() => [];
         public void TakeOverFromCam() { }
         public void LightsChanged() { }
         public void ScreenChanged() { }
@@ -27,6 +29,17 @@ public class PreviewTests
         public OtherState Other { get; init; } = new(false, false, "");
         public string? UseOther(bool on) => null;
         public void InstallOther() { }
+    }
+
+    [Fact]
+    public void VR_mode_never_takes_the_cooler_from_CAM_unasked()
+    {
+        Assert.True(MainWindow.OffersVr(Calm, false));
+        Assert.False(MainWindow.OffersVr(Calm, true));
+        Assert.False(MainWindow.OffersVr(Reading.Starting, false)); // CAM may still turn out to have it
+        Assert.False(MainWindow.OffersVr(Reading.Starting with { Problem = "NZXT CAM is open and has the cooler" }, false));
+        Assert.True(MainWindow.OffersVr(Reading.Starting with { Problem = "the cooler stopped answering" }, false));
+        Assert.True(MainWindow.OffersVr(Reading.Starting with { HasCooler = false, Problem = null }, false)); // no cooler to take
     }
 
     [Fact]
@@ -45,13 +58,17 @@ public class PreviewTests
                 Draw("dark", dark);
                 var night = new Host { Now = Calm with { Coolant = 36.4, FanRpm = 1129, FanDuty = 50, Gpu = 51, Cpu = 55.2, Usage = new(16, 62, 68, 84, 21.8, 32.0, 10.1, 12.0) } };
                 night.Settings.Night = true;
-                Draw("night", night);
+                Draw("night", night, 954); // no VR button at night
                 var alert = new Host { Now = Calm with { Coolant = 41, FanDuty = 100, PumpRpm = 200, Gpu = 51, Cpu = 88, Alert = "The pump has almost stopped. Save your work and shut the PC down.", Usage = new(82, 35, 61, 28, 19.5, 32.0, 3.4, 12.0) } };
                 alert.Settings.DarkMode = false;
                 Draw("alert", alert);
                 var heat = new Host { Now = Calm with { Cpu = 91, Heat = "CPU 91°", Usage = new(88, 74, 61, 92, 19.5, 32.0, 11.2, 12.0) } };
                 heat.Settings.DarkMode = false;
                 Draw("heat", heat);
+                var vr = new Host { Now = Calm with { Usage = new(12, 8, 30, 10, 9.6, 32.0, 1.2, 12.0) } };
+                vr.Settings.DarkMode = vr.Settings.Vr = true;
+                Draw("vr", vr);
+                DrawPanel("panel-vr", vr);
                 DrawPanel("panel-day", day);
                 DrawPanel("panel-dark", dark);
                 DrawPanel("panel-night", night);
@@ -68,14 +85,14 @@ public class PreviewTests
                 var others = new OtherState(true, true, "6 found", "Keyboard");
                 var noCooler = new Host { Now = plain, HasCam = false, Other = others };
                 noCooler.Settings.DarkMode = true;
-                Draw("no-cooler", noCooler, 918);
+                Draw("no-cooler", noCooler, 968);
                 var nothing = new Host { Now = plain with { Gpu = null, Cpu = null, Usage = SystemUsage.Empty }, HasCam = false, CanLimit = false };
                 nothing.Settings.DarkMode = false;
-                Draw("nothing-known", nothing, 918);
+                Draw("nothing-known", nothing, 968);
                 DrawPanel("panel-no-cooler", noCooler);
                 var cam = new Host { Now = Reading.Starting with { Gpu = 57, Problem = "NZXT CAM is open and has the cooler", Usage = new(12, 5, 34, 8, 10.9, 32.0, 1.0, 12.0) }, StartsWithWindows = false };
                 cam.Settings.DarkMode = false;
-                Draw("cam", cam);
+                Draw("cam", cam, 954);
             }
             catch (Exception e) { failure = e; }
         });
@@ -85,7 +102,7 @@ public class PreviewTests
         Assert.Null(failure);
     }
 
-    private static void Draw(string name, Host host, double height = 954)
+    private static void Draw(string name, Host host, double height = 1004)
     {
         var window = new MainWindow(host);
         Assert.Equal(height, window.Height);
@@ -95,7 +112,7 @@ public class PreviewTests
     /// <summary>The panel sizes itself to its content, so measure it the same way instead of guessing a height.</summary>
     private static void DrawPanel(string name, Host host)
     {
-        var panel = new QuickPanel(host, () => { }, () => { }, () => { });
+        var panel = new QuickPanel(host, () => { }, () => { }, () => { }, () => { });
         var content = (FrameworkElement)panel.Content;
         content.Measure(new Size(344, double.PositiveInfinity));
         Draw(name, panel, new Size(344, content.DesiredSize.Height));

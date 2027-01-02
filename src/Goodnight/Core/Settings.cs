@@ -38,10 +38,12 @@ public sealed class Settings
     public string? CamStartup { get; set; }           // CAM's own startup command, so it can be put back
     /// <summary>Dark or light window. Nothing here means it follows the Windows theme.</summary>
     public bool? DarkMode { get; set; }
-    /// <summary>Close Discord, Steam and Wallpaper Engine at Goodnight, and open them again at Good morning. Off until someone switches it on.</summary>
+    /// <summary>Close Discord, Steam, Medal and Wallpaper Engine at Goodnight, and open them again at Good morning. Off until someone switches it on.</summary>
     public bool CloseAppsAtNight { get; set; }
-    /// <summary>What the night closed, by where each app lives, so the morning can open it again.</summary>
+    /// <summary>What Goodnight or VR mode closed, by where each app lives, so it can be opened again.</summary>
     public Dictionary<string, string[]> NightAppsSaved { get; set; } = [];
+    /// <summary>VR mode is on. It stays on after a restart, until someone leaves it or presses Good morning.</summary>
+    public bool Vr { get; set; }
     /// <summary>Pop up a warning when the CPU or graphics card runs hot. Off until someone switches it on; the clock icon and the fans react either way.</summary>
     public bool HeatPopups { get; set; }
 

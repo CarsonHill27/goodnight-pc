@@ -33,7 +33,7 @@ You need 64-bit Windows and the .NET 10 SDK. Only one copy of the app can run, s
 | `tests/Goodnight.Tests/` | Automated unit tests plus opt-in hardware and preview tests |
 | `package/` | Setup scripts, README and licences that go in the zip |
 
-Goodnight runs `Night.Begin` in `Core/Night.cs`, which calls each step on `IWorld`. Good morning runs `Night.End`. Tests replace `IWorld` with a fake.
+Goodnight runs `Night.Begin` in `Core/Night.cs`, which calls each step on `IWorld`. Good morning runs `Night.End`. The VR button runs `Night.EnterVr` and `Night.LeaveVr`; both modes share one list of what to open again (`NightAppsSaved`). Tests replace `IWorld` with a fake.
 
 Single-instance commands passed to `GoodnightPC.exe`: `--show` (default), `--background`, `--take-over`, `--goodnight`, `--morning`, `--quit` and `--guard <pid>`.
 
@@ -45,7 +45,7 @@ Settings and the log (`goodnight.log`, rotated to `goodnight.log.old` past 1 MB)
 
 ## Safety rules
 
-- Never close, suspend or restart the user's programs or games. Never sleep, lock or sign out. NZXT CAM is the one exception, and only when this app takes over its cooler. The night-apps switch is the other exception: with it on (`CloseAppsAtNight`, off by default), Goodnight closes Wallpaper Engine, Discord and Steam, and Good morning opens what it closed again, using the paths saved when it closed them. Steam is asked to close first and gets 15 seconds. Only each app's own program is saved, never its helper programs, and one that won't open again is a failed step that is kept for the next Good morning.
+- Never close, suspend or restart the user's programs or games. Never sleep, lock or sign out. NZXT CAM is the one exception, and only when this app takes over its cooler. The night-apps switch is the other exception: with it on (`CloseAppsAtNight`, off by default), Goodnight closes Wallpaper Engine, Discord, Steam and Medal, and Good morning opens what it closed again, using the paths saved when it closed them. The VR mode button is the third: it closes Wallpaper Engine, Medal, Strata, ChatGPT/Codex, Claude and T3 Code, and leaving it (or Good morning) opens them again. Both use `KnownApps` in `Hardware/Apps.cs`, which matches exact program names and install folders, never process trees, because a game or Unity may have been started from one of these apps. Store apps are saved by their Store ID, since their folder changes with every update. VR mode never closes Steam, Discord, Spotify, Virtual Desktop or Unity. Steam is asked to close first and gets 15 seconds. Only each app's own program is saved, never its helper programs, and one that won't open again is a failed step that is kept for the next Good morning.
 - Never control a fan or pump on hardware that hasn't been tested. Without the known NZXT parts, leave cooling to the PC.
 - If a temperature can't be trusted, run the fans at full speed. A cooler that was found once and then disappears is an error, not a PC without one.
 - `Core/Health.cs` forces full speed after 4 consecutive bad readings: pump `< 800 rpm`, fan `< 200 rpm` (at `>= 15%` duty), or coolant `>= 55 °C` (clears at `<= 51 °C`). CPU `>= 85 °C` for 4 readings switches from the quiet night curve to a hot curve stronger than the day curve until it drops to `<= 75 °C`. The same 4-reading patience drives the heat alert: CPU `>= 85 °C` or graphics `>= 83 °C` puts a red `!` on the tray icon, and a balloon tip naming the chip only shows with the `HeatPopups` switch on (off by default); while it cools it says "Cooling down" and clears once both drop to `<= 75 °C`.
@@ -72,6 +72,7 @@ These do nothing unless you set the variable. Ask the PC's owner before running 
 | `GOODNIGHT_LIVE_BOARD` | Turns motherboard lights off and leaves them off |
 | `GOODNIGHT_LIVE_INSIDE` | Turns memory, graphics card and motherboard lights off for 10 seconds, then restores the picked light |
 | `GOODNIGHT_LIVE_SOUND` | Mutes all sound outputs for 1 second and restores them |
+| `GOODNIGHT_LIVE_APPS` | `list` only shows what VR mode would close. Names like `Medal,Strata` close those apps and open them again. Send the output to a file: a reopened app keeps a pipe open |
 | `GOODNIGHT_CALIBRATE` | Set by `calibrate.ps1` to a log file path. About 20 minutes of CPU load and slow fans |
 | `GOODNIGHT_CALIBRATE_SECONDS` | Optional load duration override for `GOODNIGHT_CALIBRATE` (default 1200) |
 | `GOODNIGHT_OPENRGB` | Port of an OpenRGB set up with only its pretend "Debug" devices. The test refuses real ones |

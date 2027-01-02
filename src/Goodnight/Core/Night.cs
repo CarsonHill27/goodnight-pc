@@ -20,19 +20,21 @@ public interface IWorld
     string Shortcut(bool on);
     string Monitors(bool on);
     string NightApps(bool on);
+    string VrApps(bool on);
     IReadOnlyList<string> OpenGames();
+    bool UnityOpen { get; }
 }
 
 public static class Night
 {
-    public const string FansStep = "Fans", ShortcutStep = "Morning shortcut";
+    public const string FansStep = "Fans", ShortcutStep = "Morning shortcut", AppsStep = "Apps";
 
     /// <param name="mayDarken">Shows the result, and returns whether the screens should go dark.</param>
     public static IReadOnlyList<StepResult> Begin(IWorld world, Func<string, bool> mayDarken, Action<string> tell)
     {
         var results = Run(
             ("NZXT CAM", world.CloseCam),
-            ("Discord, Steam and Wallpaper Engine", () => world.NightApps(false)),
+            (AppsStep, () => world.NightApps(false)),
             ("Sound", () => world.Sound(false)),
             (FansStep, () => world.Fans(true)),
             ("Pump screen", () => world.PumpScreen(false)),
@@ -62,7 +64,7 @@ public static class Night
 
     public static IReadOnlyList<StepResult> End(IWorld world) => Run(
         ("Monitors", () => world.Monitors(true)),
-        ("Discord, Steam and Wallpaper Engine", () => world.NightApps(true)),
+        (AppsStep, () => world.NightApps(true)),
         ("Sound", () => world.Sound(true)),
         (FansStep, () => world.Fans(false)),
         ("Pump screen", () => world.PumpScreen(true)),
@@ -75,6 +77,21 @@ public static class Night
         ("Other lights", () => world.OtherLights(true)),
         ("CPU and graphics limits", () => world.Limits(false)),
         (ShortcutStep, () => world.Shortcut(false)));
+
+    /// <summary>Makes room for VR. Sound, screens, lights and fans stay as they are.</summary>
+    /// <param name="tell">Gets what was closed, which is worth seeing even when all went well.</param>
+    public static IReadOnlyList<StepResult> EnterVr(IWorld world, Action<string> tell)
+    {
+        var results = Run(("NZXT CAM", world.CloseCam), (AppsStep, () => world.VrApps(false)));
+        var text = results.All(r => r.Ok) ? results[^1].Detail + "." : Summary(results);
+        try { if (world.UnityOpen) text += "\nUnity is still open. Save and close it for more speed."; }
+        catch { /* only a reminder */ }
+        tell(text);
+        return results;
+    }
+
+    /// <summary>NZXT CAM stays closed, because it would take the cooler back.</summary>
+    public static IReadOnlyList<StepResult> LeaveVr(IWorld world) => Run((AppsStep, () => world.VrApps(true)));
 
     public static string Summary(IEnumerable<StepResult> results)
     {

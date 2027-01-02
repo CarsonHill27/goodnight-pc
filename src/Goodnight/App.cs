@@ -69,6 +69,13 @@ public sealed class App : Application, IHost
         _window.Goodnight();
     }
 
+    /// <summary>From the panel. The window opens, because it shows what was closed.</summary>
+    private void ToggleVr()
+    {
+        Open();
+        _window.ToggleVr();
+    }
+
     private App(bool background, bool takeOver)
     {
         ShutdownMode = ShutdownMode.OnExplicitShutdown;
@@ -87,7 +94,7 @@ public sealed class App : Application, IHost
         _world = new World(_engine, _helper, Settings, _sound, _others, on => Dispatcher.Invoke(() => SetMorningKey(on)),
             areas => Dispatcher.Invoke(() => Cover.Show(areas)));
         _window = new MainWindow(this);
-        _panel = new QuickPanel(this, Open, StartNight, _window.Morning);
+        _panel = new QuickPanel(this, Open, StartNight, _window.Morning, ToggleVr);
         if (Settings.Night) SetMorningKey(true);
 
         var menu = new Forms.ContextMenuStrip();
@@ -201,7 +208,7 @@ public sealed class App : Application, IHost
         var scale = GetDpiForWindow(handle) / 96.0;
         var (w, h) = ((int)(_window.Width * scale), (int)(_window.Height * scale));
         var area = screen.WorkingArea;
-        if (_window.Height * scale > area.Height)
+        if (_window.TallestHeight * scale > area.Height)
         {
             _window.FitInto(area.Height / scale);
             (w, h) = ((int)(_window.Width * scale), (int)(_window.Height * scale));
@@ -236,6 +243,8 @@ public sealed class App : Application, IHost
     // ---- For the window
     public IReadOnlyList<StepResult> BeginNight(Func<string, bool> mayDarken, Action<string> tell) => Logged("night", Night.Begin(_world, mayDarken, tell));
     public IReadOnlyList<StepResult> EndNight() => Logged("morning", Night.End(_world));
+    public IReadOnlyList<StepResult> EnterVr(Action<string> tell) => Logged("VR mode", Night.EnterVr(_world, tell));
+    public IReadOnlyList<StepResult> LeaveVr() => Logged("left VR mode", Night.LeaveVr(_world));
     public void LimitsChanged() { Settings.Save(); _helper.Apply(); }
     public void ThemeChanged() { Settings.Save(); _window.Refresh(); if (_panel.IsVisible) _panel.Refresh(); }
     public void LightsChanged()

@@ -39,7 +39,7 @@
     </Grid>
 
     <Grid Grid.Row="1" Margin="28,6,28,22">
-      <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="*"/><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
+      <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="*"/><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
       <TextBlock x:Name="Heading" FontSize="25"/>
       <TextBlock x:Name="Note" Grid.Row="1" Style="{StaticResource Soft}" Margin="0,4,0,0" LineHeight="19"/>
 
@@ -75,7 +75,10 @@
 
       <Button x:Name="MainButton" Grid.Row="4" Style="{StaticResource Main}" Click="PressMain" IsDefault="True"/>
 
-      <StackPanel Grid.Row="5" Margin="0,18,0,0">
+      <Button x:Name="VrButton" Grid.Row="5" Style="{StaticResource Quiet}" Height="40" Margin="0,10,0,0" FontSize="15" Click="PressVr"
+              ToolTip="Closes Wallpaper Engine, Medal and the AI apps (Strata, ChatGPT and Codex, Claude, T3 Code), and opens them again when you leave. AI work in progress stops. Steam, Discord, Spotify and Virtual Desktop stay open."/>
+
+      <StackPanel Grid.Row="6" Margin="0,18,0,0">
         <Grid Height="36"><TextBlock Text="Lights" VerticalAlignment="Center"/>
           <StackPanel x:Name="Swatches" Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center"/></Grid>
         <Grid Height="36"><TextBlock Text="Lights from other brands" VerticalAlignment="Center"/>
@@ -87,7 +90,7 @@
         <Grid x:Name="PumpRow" Height="36"><TextBlock Text="Pump screen" VerticalAlignment="Center"/>
           <Button x:Name="TurnButton" Style="{StaticResource Quiet}" Content="Turn" Click="TurnScreen" HorizontalAlignment="Right" VerticalAlignment="Center" Margin="0,0,58,0" ToolTip="Turn the picture a quarter"/><CheckBox x:Name="ScreenSwitch" Style="{StaticResource Switch}" Click="ToggleScreen" AutomationProperties.Name="Pump screen"/></Grid>
         <Grid Height="36"><TextBlock Text="Hold back CPU and graphics at night" VerticalAlignment="Center"/><CheckBox x:Name="LimitSwitch" Style="{StaticResource Switch}" Click="ToggleLimits" AutomationProperties.Name="Hold back CPU and graphics at night"/></Grid>
-        <Grid Height="36"><TextBlock Text="Close Discord, Steam, Wallpaper Engine at night" VerticalAlignment="Center"/><CheckBox x:Name="AppSwitch" Style="{StaticResource Switch}" Click="ToggleApps" AutomationProperties.Name="Close Discord, Steam and Wallpaper Engine at night" ToolTip="They close at Goodnight and open again at Good morning. Nothing is closed unless this is on."/></Grid>
+        <Grid Height="36"><TextBlock Text="Close Discord, Steam, Medal, wallpaper at night" VerticalAlignment="Center"/><CheckBox x:Name="AppSwitch" Style="{StaticResource Switch}" Click="ToggleApps" AutomationProperties.Name="Close Discord, Steam, Medal and Wallpaper Engine at night" ToolTip="Discord, Steam, Medal and Wallpaper Engine close at Goodnight and open again at Good morning. Nothing is closed unless this is on."/></Grid>
         <Grid Height="36"><TextBlock Text="Pop up a warning when the PC runs hot" VerticalAlignment="Center"/><CheckBox x:Name="HeatSwitch" Style="{StaticResource Switch}" Click="ToggleHeat" AutomationProperties.Name="Pop up a warning when the PC runs hot" ToolTip="Only the pop-up is controlled. The clock icon still shows a red ! and the fans still run harder."/></Grid>
         <Grid Height="36"><TextBlock Text="Dark mode" VerticalAlignment="Center"/>
           <Button x:Name="FollowButton" Style="{StaticResource Quiet}" Content="Follow Windows" Click="FollowWindows" HorizontalAlignment="Right" VerticalAlignment="Center" Margin="0,0,58,0" ToolTip="Use Windows' own light or dark setting again"/><CheckBox x:Name="DarkSwitch" Style="{StaticResource Switch}" Click="ToggleDark" AutomationProperties.Name="Dark mode" ToolTip="Used during the day. Night mode is always OLED black."/></Grid>

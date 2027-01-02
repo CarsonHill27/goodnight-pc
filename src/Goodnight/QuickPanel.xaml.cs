@@ -10,12 +10,12 @@ namespace Goodnight;
 public partial class QuickPanel : Window
 {
     private readonly IHost _host;
-    private readonly Action _open, _goodnight, _morning;
+    private readonly Action _open, _goodnight, _morning, _vr;
     private long _closedAt;
 
-    public QuickPanel(IHost host, Action open, Action goodnight, Action morning)
+    public QuickPanel(IHost host, Action open, Action goodnight, Action morning, Action vr)
     {
-        (_host, _open, _goodnight, _morning) = (host, open, goodnight, morning);
+        (_host, _open, _goodnight, _morning, _vr) = (host, open, goodnight, morning, vr);
         InitializeComponent();
         Look.FillSwatches(Swatches, host.Settings, async hex =>
         {
@@ -68,10 +68,12 @@ public partial class QuickPanel : Window
         RamColumn.ToolTip = Usage.FormatMemoryTooltip("Memory", u?.RamUsedGb, u?.RamTotalGb);
         VramColumn.ToolTip = Usage.FormatMemoryTooltip("Video memory", u?.VramUsedGb, u?.VramTotalGb);
         var problem = now.Trouble;
-        Heading.Text = problem != null ? "Check the cooler" : now.Heat != null ? "Running hot" : night ? "Night settings on" : "All good";
+        Heading.Text = problem != null ? "Check the cooler" : now.Heat != null ? "Running hot" : night ? "Night settings on" : _host.Settings.Vr ? "VR mode is on" : "All good";
         Note.Text = problem != null ? problem.Length > 46 ? "Open the app for details." : problem
             : now.Heat ?? (dial.Label.Length > 0 ? dial.Label + " temperature" : "");
         MainButton.Content = night ? "Good morning" : "Goodnight";
+        VrButton.Content = _host.Settings.Vr ? "Leave VR mode" : "VR mode";
+        VrButton.Visibility = MainWindow.OffersVr(now, night) ? Visibility.Visible : Visibility.Collapsed;
         Look.MarkSwatches(Swatches, _host.Settings);
     }
 
@@ -113,6 +115,7 @@ public partial class QuickPanel : Window
         if (_host.Settings.Night) _morning(); else _goodnight();
     }
 
+    private void PressVr(object sender, RoutedEventArgs e) { Dismiss(); _vr(); }
     private void PressOpen(object sender, RoutedEventArgs e) { Dismiss(); _open(); }
 
     [DllImport("user32.dll")] private static extern uint GetDpiForWindow(nint window);

@@ -165,7 +165,9 @@ public class NightTests
         public string Shortcut(bool on) => Do("shortcut " + on);
         public string Monitors(bool on) => Do("monitors " + on);
         public string NightApps(bool on) => Do("apps " + on);
+        public string VrApps(bool on) => Do("vr apps " + on);
         public IReadOnlyList<string> OpenGames() => ["Wow"];
+        public bool UnityOpen { get; init; }
     }
 
     private static readonly Action<string> Quiet = _ => { };
@@ -219,6 +221,27 @@ public class NightTests
         Assert.Equal(["monitors True", "apps True", "sound True", "fans False", "screen True", "lights True", "board True", "ram True", "graphics True", "mouse True", "keyboard True", "others True", "limits False", "shortcut False"], w.Log);
         Assert.Single(r, x => !x.Ok);
     }
+
+    [Fact]
+    public void VR_mode_only_touches_apps_and_mentions_Unity()
+    {
+        var (w, told) = (new World { UnityOpen = true }, "");
+        Night.EnterVr(w, t => told = t);
+        Assert.Equal(["cam", "vr apps False"], w.Log); // no sound, screens, lights, fans or limits
+        Assert.StartsWith("ok.", told);
+        Assert.Contains("Unity is still open", told);
+        w.Log.Clear();
+        Night.LeaveVr(w);
+        Assert.Equal(["vr apps True"], w.Log);
+    }
+
+    [Fact]
+    public void VR_mode_names_what_would_not_close()
+    {
+        var told = "";
+        Night.EnterVr(new World("vr apps False"), t => told = t);
+        Assert.Equal("Apps: no reply", told);
+    }
 }
 
 public class SettingsTests
@@ -231,11 +254,14 @@ public class SettingsTests
         Assert.False(s.Night);
         Assert.False(s.CloseAppsAtNight); // the night apps stay open until someone switches it on
         Assert.False(s.HeatPopups); // nothing pops up about heat until someone switches it on
+        Assert.False(s.Vr);
         Assert.Empty(s.NightAppsSaved);
+        s.Vr = true;
         (s.Night, s.FanLight, s.CloseAppsAtNight, s.HeatPopups) = (true, "#FF0000", true, true);
         s.Save();
         var back = Settings.Load(path);
         Assert.True(back.Night);
+        Assert.True(back.Vr);
         Assert.True(back.CloseAppsAtNight);
         Assert.True(back.HeatPopups);
         File.WriteAllText(path, "{broken");
@@ -278,7 +304,55 @@ public class AppsTests
     [InlineData("chrome", @"C:\Program Files\Google\Chrome\Application\chrome.exe", null)]
     [InlineData("Wow", @"C:\Program Files (x86)\World of Warcraft\_forever_\Wow.exe", null)]
     public void Night_apps_are_recognised(string process, string? path, string? wanted) =>
-        Assert.Equal(wanted, Apps.NightAppName(process, path));
+        Assert.Equal(wanted, Apps.AppName(AppGroup.Night, process, path));
+
+    [Theory]
+    [InlineData("wallpaper32", @"C:\Steam\steamapps\common\wallpaper_engine\wallpaper32.exe", "Wallpaper Engine")]
+    [InlineData("MedalEncoder", @"C:\Users\me\AppData\Local\Medal\recorder-2651\MedalEncoder.exe", "Medal")]
+    [InlineData("Spotify", @"C:\Users\me\AppData\Roaming\Spotify\Spotify.exe", null)] // music while in VR
+    [InlineData("strata-desktop", @"C:\Users\me\AppData\Local\Programs\Strata\strata-desktop.exe", "Strata")]
+    [InlineData("python", @"C:\Users\me\AppData\Local\Programs\Strata\control\python\python.exe", "Strata")]
+    [InlineData("strata", @"C:\Users\me\AppData\Local\Strata\components\engine\strata.exe", "Strata")]
+    [InlineData("ChatGPT", @"C:\Program Files\WindowsApps\OpenAI.Codex_26.1_x64__abc\app\ChatGPT.exe", "ChatGPT")]
+    [InlineData("codex", @"C:\Users\me\AppData\Local\Programs\OpenAI\Codex\bin\codex.exe", "ChatGPT")]
+    [InlineData("claude", @"C:\Program Files\WindowsApps\Claude_20.1_x64__abc\app\Claude.exe", "Claude")]
+    [InlineData("claude", @"C:\Users\me\.local\bin\claude.exe", "Claude")]
+    [InlineData("T3 Code (Beta)", @"C:\Users\me\AppData\Local\Programs\t3code\T3 Code (Beta).exe", "T3 Code")]
+    // VR needs these, or someone may have unsaved work in them
+    [InlineData("steam", @"C:\Program Files (x86)\Steam\steam.exe", null)]
+    [InlineData("vrserver", @"C:\Steam\steamapps\common\SteamVR\bin\win64\vrserver.exe", null)]
+    [InlineData("VRChat", @"C:\Steam\steamapps\common\VRChat\VRChat.exe", null)]
+    [InlineData("VirtualDesktop.Streamer", @"C:\Program Files\Virtual Desktop Streamer\VirtualDesktop.Streamer.exe", null)]
+    [InlineData("Discord", @"C:\Users\me\AppData\Local\Discord\Discord.exe", null)]
+    [InlineData("VRCX", @"C:\Program Files\VRCX\VRCX.exe", null)]
+    [InlineData("Unity", @"C:\Program Files\Unity\Hub\Editor\2022.3.22f1\Editor\Unity.exe", null)]
+    [InlineData("python", @"C:\Python313\python.exe", null)]
+    [InlineData("node", @"C:\Program Files\nodejs\node.exe", null)]
+    [InlineData("GoodnightPC", @"C:\Users\me\AppData\Local\Programs\GoodnightPC\GoodnightPC.exe", null)]
+    [InlineData("Widget", @"C:\Users\me\Desktop\Claude\Widget\Widget.exe", null)] // a folder that only shares a name
+    public void VR_apps_are_recognised(string process, string path, string? wanted) =>
+        Assert.Equal(wanted, Apps.AppName(AppGroup.Vr, process, path));
+
+    [Fact]
+    public void Medal_closes_at_night_but_the_AI_apps_keep_working()
+    {
+        Assert.Equal("Medal", Apps.AppName(AppGroup.Night, "Medal", null));
+        foreach (var ai in new[] { "claude", "codex", "ChatGPT", "T3 Code", "strata-desktop" }) Assert.Null(Apps.AppName(AppGroup.Night, ai, null));
+    }
+
+    [Fact]
+    public void Store_apps_are_saved_by_ID_and_command_line_copies_are_not_saved()
+    {
+        var all = Apps.ToReopen(new Dictionary<string, string[]>(),
+        [
+            ("Claude", @"C:\Program Files\WindowsApps\Claude_20.1_x64__abc\app\Claude.exe", "Claude_abc!Claude"),
+            ("Claude", @"C:\Users\me\.local\bin\claude.exe", null),
+            ("ChatGPT", @"C:\Users\me\AppData\Local\Programs\OpenAI\Codex\bin\codex.exe", null),
+            ("Strata", @"C:\Users\me\AppData\Local\Strata\components\engine\strata.exe", null),
+        ]);
+        Assert.Equal(["Claude"], all.Keys);
+        Assert.Equal([@"shell:AppsFolder\Claude_abc!Claude"], all["Claude"]);
+    }
 
     [Fact]
     public void Only_the_apps_themselves_are_saved_and_earlier_ones_are_kept()
@@ -286,8 +360,8 @@ public class AppsTests
         var saved = new Dictionary<string, string[]> { ["Steam"] = [@"C:\Steam\steam.exe"] };
         var all = Apps.ToReopen(saved,
         [
-            ("Wallpaper Engine", @"C:\wallpaper_engine\wallpaper64.exe"), ("Wallpaper Engine", @"C:\wallpaper_engine\bin\webwallpaper32.exe"),
-            ("Discord", @"C:\Discord\Discord.exe"), ("Discord", @"C:\Discord\Discord.exe"),
+            ("Wallpaper Engine", @"C:\wallpaper_engine\wallpaper64.exe", null), ("Wallpaper Engine", @"C:\wallpaper_engine\bin\webwallpaper32.exe", null),
+            ("Discord", @"C:\Discord\Discord.exe", null), ("Discord", @"C:\Discord\Discord.exe", null),
         ]);
         Assert.Equal([@"C:\wallpaper_engine\wallpaper64.exe"], all["Wallpaper Engine"]);
         Assert.Equal([@"C:\Discord\Discord.exe"], all["Discord"]);
@@ -303,13 +377,13 @@ public class AppsTests
             var s = Settings.Load(path);
             s.NightAppsSaved = new() { ["Discord"] = ["d"], ["Steam"] = ["s"], ["Wallpaper Engine"] = ["gone"] };
             var opened = new List<string>();
-            var e = Assert.Throws<InvalidOperationException>(() => Apps.RelaunchNightApps(s, p => p != "gone",
+            var e = Assert.Throws<InvalidOperationException>(() => Apps.ReopenApps(s, p => p != "gone",
                 p => { if (p == "s") throw new System.ComponentModel.Win32Exception(5); opened.Add(p); }));
             Assert.Contains("Steam, Wallpaper Engine", e.Message);
             Assert.Equal(["d"], opened);
             Assert.Equal(["Steam"], Settings.Load(path).NightAppsSaved.Keys); // one that was removed isn't asked for every morning
-            Assert.Equal("Opened Steam", Apps.RelaunchNightApps(s, _ => true, _ => { }));
-            Assert.Equal("Nothing to open", Apps.RelaunchNightApps(s, _ => true, _ => { }));
+            Assert.Equal("Opened Steam", Apps.ReopenApps(s, _ => true, _ => { }));
+            Assert.Equal("Nothing to open", Apps.ReopenApps(s, _ => true, _ => { }));
         }
         finally { Directory.Delete(Path.GetDirectoryName(path)!, true); }
     }

@@ -55,6 +55,7 @@
           </StackPanel>
         </UniformGrid>
         <Button x:Name="MainButton" Style="{StaticResource Main}" Height="48" FontSize="17" Margin="0,16,0,0" Click="PressMain"/>
+        <Button x:Name="VrButton" Style="{StaticResource Quiet}" Height="36" Margin="0,8,0,0" Click="PressVr"/>
         <Grid Height="36" Margin="0,12,0,0"><TextBlock Text="Lights" VerticalAlignment="Center"/>
           <StackPanel x:Name="Swatches" Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center"/></Grid>
         <Button Style="{StaticResource Quiet}" Content="Open Goodnight PC" Height="34" Margin="0,12,0,0" Click="PressOpen"/>

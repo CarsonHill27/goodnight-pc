@@ -1,16 +1,21 @@
 using System.Diagnostics;
 using System.IO;
+using System.Runtime.InteropServices;
 using Goodnight.Core;
 using Microsoft.Win32;
+using Microsoft.Win32.SafeHandles;
 
 namespace Goodnight.Hardware;
 
-/// <summary>NZXT CAM, which locks the cooler while open, games worth mentioning at bedtime, and the apps the night can close.</summary>
+/// <summary>When an app is in the way.</summary>
+[Flags] public enum AppGroup { Night = 1, Vr = 2 }
+
+/// <summary>NZXT CAM, which locks the cooler while open, games worth mentioning at bedtime, and the apps Goodnight and VR mode can close.</summary>
 public static class Apps
 {
     private const string Cam = "NZXT CAM", RunKey = @"Software\Microsoft\Windows\CurrentVersion\Run";
     private const string CamRunName = "NZXT.CAM", OurRunName = "GoodnightPC";
-    private const string Steam = "Steam";
+    private const string Steam = "Steam", StorePrefix = @"shell:AppsFolder\";
     private const string CamPath = @"C:\Program Files\NZXT CAM\NZXT CAM.exe";
     private static readonly string[] GameFolders = [@"\steamapps\common\", @"\world of warcraft\", @"\epic games\", @"\xboxgames\"];
     private static readonly string[] NotGames = ["wallpaper_engine", "steamworks shared", @"epic games\launcher", "voiceproxy"];
@@ -45,26 +50,36 @@ public static class Apps
         if (File.Exists(CamPath)) Process.Start("explorer.exe", $"\"{CamPath}\"");
     }
 
-    /// <summary>The apps Goodnight can close at night and open again in the morning, when the switch is on. Wallpaper Engine also counts when only a part of it is found by name.</summary>
-    private static readonly (string Name, string[] Exes, string[] Folders)[] NightApps =
+    /// <param name="Main">The app's own program, which is what gets opened again.</param>
+    /// <param name="Folders">Everything running from here is part of it.</param>
+    /// <param name="Parts">Other programs that belong to it by name, and are never opened again.</param>
+    /// <param name="MainIn">When a command-line tool has the same name as the app, where the app itself lives.</param>
+    private sealed record KnownApp(string Name, AppGroup Groups, string[] Main, string[] Folders, string[]? Parts = null, string[]? MainIn = null);
+
+    /// <summary>The only apps this ever closes, by exact name or install folder. Never by who started them: a game or Unity opened from one of these must live on.</summary>
+    private static readonly KnownApp[] KnownApps =
     [
-        ("Wallpaper Engine", ["wallpaper32", "wallpaper64"], ["wallpaper_engine"]),
-        ("Discord", ["Discord"], []),
-        (Steam, ["Steam"], []),
+        new("Wallpaper Engine", AppGroup.Night | AppGroup.Vr, ["wallpaper32", "wallpaper64"], [@"\wallpaper_engine\"]),
+        new("Medal", AppGroup.Night | AppGroup.Vr, ["Medal"], [@"\AppData\Local\Medal\"], ["MedalEncoder"]),
+        new("Discord", AppGroup.Night, ["Discord"], []),
+        new(Steam, AppGroup.Night, ["Steam"], []),
+        new("Strata", AppGroup.Vr, ["strata-desktop"], [@"\AppData\Local\Programs\Strata\", @"\AppData\Local\Strata\"]),
+        new("ChatGPT", AppGroup.Vr, ["ChatGPT"], [@"\WindowsApps\OpenAI.", @"\AppData\Local\Programs\OpenAI\Codex\", @"\.codex\packages\"], ["codex"]),
+        new("Claude", AppGroup.Vr, ["claude"], [@"\WindowsApps\Claude_", @"\AppData\Local\AnthropicClaude\"], MainIn: [@"\WindowsApps\Claude_", @"\AppData\Local\AnthropicClaude\"]),
+        new("T3 Code", AppGroup.Vr, ["T3 Code", "T3 Code (Alpha)", "T3 Code (Beta)", "T3 Code (Nightly)"], [@"\AppData\Local\Programs\t3code\"]),
     ];
 
-    /// <summary>Which of the night apps a running process belongs to, or null for everything else.</summary>
-    public static string? NightAppName(string processName, string? path)
-    {
-        foreach (var (name, exes, folders) in NightApps)
-        {
-            if (exes.Any(e => processName.Equals(e, StringComparison.OrdinalIgnoreCase))) return name;
-            if (path is { } p && folders.Any(f => p.Contains(f, StringComparison.OrdinalIgnoreCase))) return name;
-        }
-        return null;
-    }
+    /// <summary>Comes back beside the clock, the way it starts with Windows, instead of in front of everything.</summary>
+    private static readonly Dictionary<string, string> QuietStart = new(StringComparer.OrdinalIgnoreCase) { ["Medal"] = "--hidden" };
 
-    private static List<(string Name, string Path, Process Process)> FindNightApps()
+    private static bool In(string path, string[] folders) => folders.Any(f => path.Contains(f, StringComparison.OrdinalIgnoreCase));
+
+    /// <summary>Which app of this group a running process belongs to, or null for everything else.</summary>
+    public static string? AppName(AppGroup group, string processName, string? path) =>
+        KnownApps.FirstOrDefault(a => (a.Groups & group) != 0
+            && (a.Main.Concat(a.Parts ?? []).Contains(processName, StringComparer.OrdinalIgnoreCase) || path != null && In(path, a.Folders)))?.Name;
+
+    private static List<(string Name, string Path, Process Process)> FindApps(AppGroup group, Func<string, bool>? only)
     {
         var found = new List<(string, string, Process)>();
         foreach (var p in Process.GetProcesses())
@@ -72,7 +87,7 @@ public static class Apps
             var keep = false;
             try
             {
-                if (p.MainModule?.FileName is { } path && NightAppName(p.ProcessName, path) is { } name)
+                if (p.MainModule?.FileName is { } path && AppName(group, p.ProcessName, path) is { } name && only?.Invoke(name) != false)
                 {
                     _ = p.SafeHandle; // held open, so its number can't pass to another program while we wait
                     found.Add((name, path, p));
@@ -85,35 +100,70 @@ public static class Apps
         return found;
     }
 
-    /// <summary>What to open in the morning: only each app's own program, because the parts it starts itself don't work alone.
-    /// Anything saved earlier and not opened since is kept.</summary>
-    public static Dictionary<string, string[]> ToReopen(IReadOnlyDictionary<string, string[]> saved, IEnumerable<(string Name, string Path)> found)
+    /// <summary>What to open again: only each app's own program, because the parts it starts itself don't work alone.
+    /// A Store app is saved by its ID, because its folder changes with every update. Anything saved earlier and not opened since is kept.</summary>
+    public static Dictionary<string, string[]> ToReopen(IReadOnlyDictionary<string, string[]> saved, IEnumerable<(string Name, string Path, string? StoreId)> found)
     {
         var all = new Dictionary<string, string[]>(saved);
-        var main = found.Where(f => NightApps.Any(a => a.Name == f.Name && a.Exes.Contains(Path.GetFileNameWithoutExtension(f.Path), StringComparer.OrdinalIgnoreCase)));
-        foreach (var group in main.GroupBy(f => f.Name)) all[group.Key] = [.. group.Select(f => f.Path).Distinct(StringComparer.OrdinalIgnoreCase)];
+        foreach (var group in found.Where(f => IsMain(f.Name, f.Path)).GroupBy(f => f.Name))
+            all[group.Key] = [.. group.Select(f => f.StoreId is { } id ? StorePrefix + id : f.Path).Distinct(StringComparer.OrdinalIgnoreCase)];
         return all;
     }
 
-    /// <summary>Closes them and remembers where each one lives, so the morning can open it again. Goodnight twice must not forget.</summary>
-    public static string CloseNightApps(Settings settings)
+    private static bool IsMain(string name, string path) => KnownApps.Any(a => a.Name == name
+        && a.Main.Contains(Path.GetFileNameWithoutExtension(path), StringComparer.OrdinalIgnoreCase) && (a.MainIn == null || In(path, a.MainIn)));
+
+    /// <summary>Closes them and remembers where each one lives, so they can be opened again. Doing it twice must not forget.</summary>
+    /// <param name="only">For tests, to leave the others open.</param>
+    public static string CloseApps(Settings settings, AppGroup group, Func<string, bool>? only = null)
     {
-        var found = FindNightApps();
-        try
+        var closed = new SortedSet<string>();
+        for (var round = 0; ; round++) // some parts start each other again while they are being closed
         {
-            if (found.Count == 0) return "Nothing to close";
-            settings.NightAppsSaved = ToReopen(settings.NightAppsSaved, found.Select(f => (f.Name, f.Path)));
-            settings.Save(); // saved before anything changes
-            var steam = found.Where(f => f.Name == Steam).ToList();
-            if (steam.Count > 0) AskSteamToClose(steam[0].Path, [.. steam.Select(f => f.Process)]);
-            foreach (var app in found)
-                try { if (!app.Process.HasExited) app.Process.Kill(); }
-                catch (Exception e) when (e is InvalidOperationException or System.ComponentModel.Win32Exception) { }
-            var stuck = found.Where(f => !f.Process.WaitForExit(3000)).Select(f => f.Name).Distinct().Order().ToList();
-            if (stuck.Count > 0) throw new InvalidOperationException($"{string.Join(", ", stuck)} wouldn't close");
-            return "Closed " + string.Join(", ", found.Select(f => f.Name).Distinct().Order());
+            var found = FindApps(group, only);
+            try
+            {
+                if (found.Count == 0) return closed.Count == 0 ? "Nothing to close" : "Closed " + string.Join(", ", closed);
+                if (round == 3) throw new InvalidOperationException($"{string.Join(", ", found.Select(f => f.Name).Distinct().Order())} wouldn't close");
+                settings.NightAppsSaved = ToReopen(settings.NightAppsSaved, found.Select(f => (f.Name, f.Path, StoreId(f.Process))));
+                settings.Save(); // saved before anything changes
+                var steam = found.Where(f => f.Name == Steam).ToList();
+                if (steam.Count > 0) AskSteamToClose(steam[0].Path, [.. steam.Select(f => f.Process)]);
+                foreach (var app in found.OrderByDescending(f => IsMain(f.Name, f.Path))) // the app first, so it can't replace its parts
+                    try { if (!app.Process.HasExited) app.Process.Kill(); }
+                    catch (Exception e) when (e is InvalidOperationException or System.ComponentModel.Win32Exception) { }
+                var end = Environment.TickCount64 + 3000;
+                foreach (var app in found) app.Process.WaitForExit((int)Math.Max(0, end - Environment.TickCount64));
+                closed.UnionWith(found.Select(f => f.Name));
+            }
+            finally { foreach (var app in found) app.Process.Dispose(); }
+            Thread.Sleep(300);
         }
-        finally { foreach (var app in found) app.Process.Dispose(); }
+    }
+
+    /// <summary>The name Windows itself uses to open a Store app, or null for a normal program.</summary>
+    public static string? StoreId(Process process)
+    {
+        var length = 512;
+        var id = new char[length];
+        return GetApplicationUserModelId(process.SafeHandle, ref length, id) == 0 && length > 1 ? new string(id, 0, length - 1) : null;
+    }
+
+    /// <summary>A Store app counts as installed while Windows keeps its data folder.</summary>
+    private static bool StillInstalled(string target) => target.StartsWith(StorePrefix, StringComparison.Ordinal)
+        ? Directory.Exists(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Packages", target[StorePrefix.Length..].Split('!')[0]))
+        : File.Exists(target);
+
+    /// <summary>Whether Unity has a window open. It is never closed, because it may hold unsaved work.</summary>
+    public static bool UnityOpen
+    {
+        get
+        {
+            var open = false;
+            foreach (var p in Process.GetProcessesByName("Unity"))
+                using (p) try { open |= p.MainWindowHandle != 0; } catch (InvalidOperationException) { }
+            return open;
+        }
     }
 
     /// <summary>Steam's own way to close, which lets it stop downloads and finish its saves properly. It gets 15 seconds.</summary>
@@ -125,14 +175,26 @@ public static class Apps
         foreach (var p in running) p.WaitForExit((int)Math.Max(0, end - Environment.TickCount64));
     }
 
-    /// <summary>Opens again what the night closed. Anything that won't start is named, and kept for the next try if it is still installed.</summary>
-    public static string RelaunchNightApps(Settings settings) => RelaunchNightApps(settings, File.Exists, path =>
+    /// <summary>Opens again what Goodnight or VR mode closed. Anything that won't start is named, and kept for the next try if it is still installed.</summary>
+    public static string ReopenApps(Settings settings) => ReopenApps(settings, StillInstalled, target =>
     {
+        if (IsRunning(target)) return; // someone already opened it
         Thread.Sleep(1500); // don't start several heavy apps at the same moment
-        Process.Start(new ProcessStartInfo(path) { UseShellExecute = false, WorkingDirectory = Path.GetDirectoryName(path) })?.Dispose();
+        var start = target.StartsWith(StorePrefix, StringComparison.Ordinal) ? new ProcessStartInfo("explorer.exe", target) { UseShellExecute = false }
+            : new ProcessStartInfo(target, QuietStart.GetValueOrDefault(Path.GetFileNameWithoutExtension(target), "")) { UseShellExecute = false, WorkingDirectory = Path.GetDirectoryName(target) };
+        Process.Start(start)?.Dispose();
     });
 
-    public static string RelaunchNightApps(Settings settings, Func<string, bool> exists, Action<string> start)
+    private static bool IsRunning(string path)
+    {
+        var running = false;
+        foreach (var p in Process.GetProcessesByName(Path.GetFileNameWithoutExtension(path)))
+            using (p) try { running |= path.Equals(p.MainModule?.FileName, StringComparison.OrdinalIgnoreCase); }
+                catch (Exception e) when (e is InvalidOperationException or System.ComponentModel.Win32Exception) { }
+        return running;
+    }
+
+    public static string ReopenApps(Settings settings, Func<string, bool> exists, Action<string> start)
     {
         if (settings.NightAppsSaved.Count == 0) return "Nothing to open";
         var (opened, missed, again) = (new List<string>(), new List<string>(), new Dictionary<string, string[]>());
@@ -190,4 +252,6 @@ public static class Apps
             .Where(p => GameFolders.Any(f => p.Contains(f, StringComparison.OrdinalIgnoreCase))
                 && !NotGames.Any(n => p.Contains(n, StringComparison.OrdinalIgnoreCase)))
             .Select(p => Path.GetFileNameWithoutExtension(p)).Distinct().Order()];
+
+    [DllImport("kernel32.dll", CharSet = CharSet.Unicode)] private static extern int GetApplicationUserModelId(SafeProcessHandle process, ref int length, [Out] char[] id);
 }
