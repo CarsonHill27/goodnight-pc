@@ -1,7 +1,8 @@
 GOODNIGHT PC
 
 One click makes your PC dark and quiet for the night while everything you have
-open keeps running. One click, or Ctrl+Alt+M, brings it all back.
+open keeps running. One click, or Ctrl+Alt+M, brings it all back. A second
+button makes room for VR by closing what VR doesn't need.
 
 
 INSTALL
@@ -35,7 +36,8 @@ WHAT IT DOES AT NIGHT
   Engine, Discord, Steam and Medal at Goodnight and opens them again in the
   morning. Games are never closed. Steam is asked to close and gets 15
   seconds before it is forced. An app that won't open again is named in
-  the window and tried again the next time you press Good morning.
+  the window and tried again the next time you press Good morning or
+  leave VR mode.
 
 If the fans or Ctrl+Alt+M fail, the screens stay on and the button changes to
 Good morning, so you can undo the rest. The PC does not sleep, lock or sign out.
@@ -45,15 +47,19 @@ clock, the taskbar right-click menu, or Ctrl+Alt+M at night.
 
 VR MODE
 
-- The VR mode button under Goodnight closes Wallpaper Engine, Medal,
-  Strata, ChatGPT with Codex, Claude and T3 Code, so VR gets more of the PC.
-  Leave VR mode opens them again. It also closes NZXT CAM when this app runs
-  the cooler, and leaves that closed.
+- The VR mode button under Goodnight closes Wallpaper Engine, Medal, Strata,
+  ChatGPT with Codex, Claude and T3 Code, so VR gets more of the PC. Leave VR
+  mode opens them again. It also closes NZXT CAM when this app runs the cooler,
+  and leaves that closed.
 - AI work that is still running stops, so let it finish first. Command-line
   copies of Claude and Codex close too, but can't be opened again for you.
 - Steam, Discord, Spotify, Virtual Desktop, browsers and games stay open. Unity
   is only mentioned, because it may hold unsaved work.
+- Sound, screens, lights, fans and power limits don't change.
 - Goodnight works from VR mode. Everything stays closed until Good morning.
+- VR mode stays on until you leave it, even after a restart.
+- An app that won't open again is named in the window. Store copies of ChatGPT
+  and Claude can't be checked that way, so look for those yourself.
 
 
 WHAT YOU SEE
@@ -113,8 +119,11 @@ GOOD TO KNOW
   only if you say yes.
 - Removed your NZXT cooler? Delete %LOCALAPPDATA%\GoodnightPC\settings.json, or
   the app keeps warning that it is missing.
+- NZXT CAM keeps coming back after a restart? Turn off "start with Windows" in
+  CAM itself. Only one app can control the cooler.
 - What it did is written in %LOCALAPPDATA%\GoodnightPC\goodnight.log.
 
 REMOVE
 
-Press Good morning, then remove it in Windows Settings under Installed apps.
+Press Good morning, or Leave VR mode, if either is on. Then remove it in
+Windows Settings under Installed apps.

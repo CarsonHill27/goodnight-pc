@@ -1,6 +1,6 @@
 # Working on Goodnight PC
 
-A Windows app (C#, .NET 10, WPF) that makes a PC dark and quiet at night while programs keep running, and puts everything back in the morning. This file is for people and coding agents who change it.
+A Windows app (C#, .NET 10, WPF) that makes a PC dark and quiet at night while programs keep running, and puts everything back in the morning. A second button, VR mode, closes programs that VR doesn't need and opens them again. This file is for people and coding agents who change it.
 
 This code controls real cooling, power limits and memory-bus devices. A mistake can overheat a PC or damage a part, so read the safety rules first.
 
@@ -39,13 +39,21 @@ Single-instance commands passed to `GoodnightPC.exe`: `--show` (default), `--bac
 
 The app talks to the helper over the local pipe `GoodnightPC.Helper` (allowed only for `LocalSystem` and the installing user's SID; network denied). `src/Helper/Commands.cs` is the full list of requests: `status`, `limit <watts|auto> <boost|noboost>`, `ram`, `ram off`, `ram on`, `ram <RRGGBB>`, and `restore`.
 
-Settings and the log (`goodnight.log`, rotated to `goodnight.log.old` past 1 MB) are in `%LOCALAPPDATA%\GoodnightPC`. In `settings.json`, `LightsAreOurs` is still saved under the property name `BoardIsOurs`. `DarkMode` is a `bool?`: `null` means follow Windows' light or dark setting, and the app's night mode is always pure black regardless.
+Settings and the log (`goodnight.log`, rotated to `goodnight.log.old` past 1 MB) are in `%LOCALAPPDATA%\GoodnightPC`. In `settings.json`, `LightsAreOurs` is still saved under the property name `BoardIsOurs`. `DarkMode` is a `bool?`: `null` means follow Windows' light or dark setting, and the app's night mode is always pure black regardless. `Vr` stays on across restarts until someone leaves VR mode or presses Good morning.
+
+The tests write to the same `goodnight.log` as the installed app. "no answer" and "no NZXT cooler, so the PC runs its own fans" a few seconds apart are usually a test run with a made-up PC, not the real cooler.
 
 `UsageTests.cs` covers the usage math (CPU percent from `GetSystemTimes`, clamped percentages, tooltips) and the theme rules. Don't add per-program video memory through NVML: on Windows the driver answers "not available" for each program (checked on an RTX 4070 Ti).
 
 ## Safety rules
 
-- Never close, suspend or restart the user's programs or games. Never sleep, lock or sign out. NZXT CAM is the one exception, and only when this app takes over its cooler. The night-apps switch is the other exception: with it on (`CloseAppsAtNight`, off by default), Goodnight closes Wallpaper Engine, Discord, Steam and Medal, and Good morning opens what it closed again, using the paths saved when it closed them. The VR mode button is the third: it closes Wallpaper Engine, Medal, Strata, ChatGPT/Codex, Claude and T3 Code, and leaving it (or Good morning) opens them again. Both use `KnownApps` in `Hardware/Apps.cs`, which matches exact program names and install folders, never process trees, because a game or Unity may have been started from one of these apps. Store apps are saved by their Store ID, since their folder changes with every update. VR mode never closes Steam, Discord, Spotify, Virtual Desktop or Unity. Steam is asked to close first and gets 15 seconds. Only each app's own program is saved, never its helper programs, and one that won't open again is a failed step that is kept for the next Good morning.
+- Never sleep, lock or sign out. Never close, suspend or restart the user's programs or games, with only these exceptions:
+  - **NZXT CAM**, when this app controls or takes over its cooler.
+  - **The night-apps switch** (`CloseAppsAtNight`, off by default): Goodnight closes Wallpaper Engine, Discord, Steam and Medal. Steam is asked to close first and gets 15 seconds.
+  - **The VR mode button**: closes Wallpaper Engine, Medal, Strata, ChatGPT/Codex, Claude and T3 Code. Never Steam, Discord, Spotify, Virtual Desktop or Unity; Unity may hold unsaved work and is only mentioned.
+- `KnownApps` in `Hardware/Apps.cs` is the full list of what those two may close. It matches exact program names and install folders, never process trees, because a game or Unity may have been started from one of these apps.
+- What was closed is saved in `NightAppsSaved` before anything is closed, and opened again by Good morning or by leaving VR mode, except CAM. Only each app's own program is saved, never its helper programs or command-line tools. Store apps are saved by their Store ID, since their folder changes with every update; Windows opens those, so a failure there isn't noticed. Any other app that won't open again is a failed step and is kept for the next try.
+- Don't offer VR mode at night, while CAM has the cooler, or before the first reading (`MainWindow.OffersVr`), because it would take the cooler without asking.
 - Never control a fan or pump on hardware that hasn't been tested. Without the known NZXT parts, leave cooling to the PC.
 - If a temperature can't be trusted, run the fans at full speed. A cooler that was found once and then disappears is an error, not a PC without one.
 - `Core/Health.cs` forces full speed after 4 consecutive bad readings: pump `< 800 rpm`, fan `< 200 rpm` (at `>= 15%` duty), or coolant `>= 55 °C` (clears at `<= 51 °C`). CPU `>= 85 °C` for 4 readings switches from the quiet night curve to a hot curve stronger than the day curve until it drops to `<= 75 °C`. The same 4-reading patience drives the heat alert: CPU `>= 85 °C` or graphics `>= 83 °C` puts a red `!` on the tray icon, and a balloon tip naming the chip only shows with the `HeatPopups` switch on (off by default); while it cools it says "Cooling down" and clears once both drop to `<= 75 °C`.
@@ -82,9 +90,12 @@ These do nothing unless you set the variable. Ask the PC's owner before running 
 
 1. Raise `<Version>` in `src/Goodnight/Goodnight.csproj` and run the tests.
 2. If the window changed, set `GOODNIGHT_PREVIEW` to a folder, run the tests and copy `day.png` and `night.png` to `pictures/`.
-3. Run `.\package.ps1`. It makes `dist\Goodnight PC.zip` and stops if it finds personal details.
-4. Tag the commit `v<version>` and attach the zip to a GitHub release as `Goodnight.PC.zip`, the name the README uses.
-5. Commit with a GitHub no-reply address. `package.ps1` checks the zip, not the commits.
+3. Commit, then run `.\package.ps1`. It makes `dist\Goodnight PC.zip` and stops if it finds personal details.
+4. Unzip it, run `files\install.ps1` from that copy and check in the log that the app starts.
+5. Put the commit on top of `origin/main`. If your local history differs from it, add only the new commit; never force-push.
+6. Tag that commit `v<version>` and attach the zip to a GitHub release as `Goodnight.PC.zip`, the name the README uses.
+
+Use a GitHub no-reply address for every commit. `package.ps1` checks the zip, not the commits.
 
 ## Adding support for a light
 

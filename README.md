@@ -1,6 +1,6 @@
 # Goodnight PC
 
-One click makes a Windows PC dark and quiet for the night while everything you have open keeps running. One click, or Ctrl+Alt+M, brings it all back in the morning.
+One click makes a Windows PC dark and quiet for the night while everything you have open keeps running. One click, or Ctrl+Alt+M, brings it all back in the morning. A second button makes room for VR by closing what VR doesn't need.
 
 <img src="pictures/day.png" width="300" alt="The window by day, with the coolant temperature in a sun and a Goodnight button"> <img src="pictures/night.png" width="300" alt="The window at night, with a moon and a Good morning button">
 
@@ -10,7 +10,7 @@ One click makes a Windows PC dark and quiet for the night while everything you h
 2. Double-click **Set up Goodnight PC**.
 3. Windows may warn that the publisher is unknown, because the app isn't signed. If you want to go ahead, click **More info**, then **Run anyway**.
 
-It needs 64-bit Windows 10 or 11 on an Intel or AMD PC. To update, do the same with the newer zip; your settings are kept. To remove it, use Installed apps in Windows Settings.
+It needs 64-bit Windows 10 or 11 on an Intel or AMD PC. To update, do the same with the newer zip; your settings are kept. To remove it, press Good morning or **Leave VR mode** first if either is on, then use Installed apps in Windows Settings.
 
 **This was made and tried on one PC.** Other hardware should work as described but hasn't been tested. There is no warranty.
 
@@ -22,9 +22,11 @@ It needs 64-bit Windows 10 or 11 on an Intel or AMD PC. To update, do the same w
 - Quiets the fans, only with an NZXT Kraken Z cooler and the NZXT RGB & Fan Controller. On any other PC it never touches the fans.
 - With the optional helper, holds back the CPU and an NVIDIA graphics card so the PC runs cooler and quieter. Work takes somewhat longer.
 - Lists any open games as a reminder without closing them.
-- Closes Wallpaper Engine, Discord, Steam and Medal at Goodnight and opens them again in the morning, but only when you turn on the **Close Discord, Steam, Medal, wallpaper at night** switch in the window. It's off by default, and games are never closed. Steam is asked to close and gets 15 seconds before it is forced. An app that won't open again is named in the window and tried again the next time you press Good morning.
+- Closes Wallpaper Engine, Discord, Steam and Medal at Goodnight and opens them again in the morning, but only when you turn on the **Close Discord, Steam, Medal, wallpaper at night** switch in the window. It's off by default, and games are never closed. Steam is asked to close and gets 15 seconds before it is forced. An app that won't open again is named in the window and tried again the next time you press Good morning or leave VR mode.
 
 If the fan step or the `Ctrl+Alt+M` morning shortcut fails, the screens stay on and the button changes to **Good morning**, so you can undo the rest. Goodnight PC never sleeps, locks or signs out.
+
+If NZXT CAM keeps coming back after a restart, turn off "start with Windows" in CAM itself. Only one app can control the cooler.
 
 You can run Goodnight or Good morning from the main window, the icon beside the clock, the taskbar right-click menu, or `Ctrl+Alt+M` at night. A small watcher process restarts the app if it crashes. Settings and `goodnight.log` are in `%LOCALAPPDATA%\GoodnightPC`.
 
@@ -36,7 +38,8 @@ The **VR mode** button under Goodnight, also in the taskbar popup, closes progra
 - Steam, SteamVR, Discord, Spotify, Virtual Desktop, browsers and games stay open. Unity is never closed, because it may hold unsaved work, but you get a reminder that it's open.
 - Sound, screens, lights, fans and power limits don't change.
 - You can press Goodnight from VR mode. Everything stays closed until Good morning.
-- VR mode stays on until you leave it, even after a restart.
+- VR mode stays on until you leave it, even after a restart. Windows may have started some of the apps again by then; leaving VR mode only opens the ones that aren't running.
+- An app that won't open again is named in the window. ChatGPT and Claude are the exception when they come from the Microsoft Store: Windows opens those and doesn't report back, so check them yourself.
 
 ## Live usage and themes
 
